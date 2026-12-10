@@ -78,7 +78,9 @@ const extraVariantPhotoIds=[
 let sampleVariantsAdded=false;
 products=products.map(p=>{
  const specs=sampleVariantSpecs[Number(p.id)];
- const seed=seedProducts.find(s=>Number(s.id)===Number(p.id)&&s.image===p.image);
+ const seed=seedProducts.find(s=>Number(s.id)===Number(p.id));
+ // Migra productos existentes aunque el dueño haya cambiado su foto principal.
+ // Conserva intactas las variedades que ya fueron configuradas desde administración.
  if(!seed||!specs|| (Array.isArray(p.variants)&&p.variants.length))return p;
  const pool=[];
  const seen=new Set();
@@ -162,7 +164,8 @@ function openProductDetail(id){
   if(!imgs.length){gallery.innerHTML='<p class="detail-hint">Este producto todavía no tiene fotografías cargadas.</p>';return}
   gallery.innerHTML='<img class="detail-main-image" id="detailPhoto" alt="'+escapeHtml(p.name)+'" src="'+escapeHtml(imgs[0])+'"><div class="detail-thumbs">'+imgs.slice(1).map((u,i)=>'<button type="button" data-photo="'+(i+1)+'" aria-label="Ver foto '+(i+2)+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="Foto '+(i+2)+'"></button>').join("")+'</div>';
   const mainImg=modal.querySelector("#detailPhoto");
-  mainImg.onerror=()=>{mainImg.onerror=null;mainImg.alt="No se pudo cargar la fotografía"};
+  mainImg.onerror=()=>{mainImg.onerror=null;mainImg.src=fallbackImage(p.category);mainImg.alt="Fotografía de "+p.name};
+  modal.querySelectorAll(".detail-thumbs img").forEach((thumb,i)=>{thumb.onerror=()=>{thumb.onerror=null;thumb.closest("button").hidden=true}});
   modal.querySelectorAll("[data-photo]").forEach(b=>b.onclick=()=>{mainImg.src=imgs[Number(b.dataset.photo)];modal.querySelectorAll("[data-photo]").forEach(x=>x.classList.toggle("active",x===b))});
  };
  modal.innerHTML='<div class="detail-backdrop" data-close></div><section class="detail-panel" role="dialog" aria-modal="true"><button class="detail-close" data-close aria-label="Cerrar">×</button><div id="detailGallery"></div><div class="detail-copy"><span class="eyebrow">'+escapeHtml(p.category||"Producto")+'</span><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(p.description||"")+'</p><label>Variedad<select id="detailVariant"><option value="">Normal — '+money(p.price)+'</option>'+variants.map((v,i)=>'<option value="'+i+'">'+escapeHtml(v.name)+' — '+money(Number(v.price??p.price))+'</option>').join("")+'</select></label><small id="variantGalleryStatus" class="detail-hint"></small><label>Cantidad<input id="detailQty" type="number" min="1" value="1"></label><b class="price" id="detailPrice">'+money(p.price)+'</b><button class="btn btn-primary full" id="detailAdd">Agregar al carrito</button></div></section>';
