@@ -2,10 +2,10 @@ const seedProducts=[
 {id:1,name:"Hamburguesa de la casa",category:"Hamburguesas",price:395,description:"Carne a la parrilla, queso, vegetales frescos y salsa especial.",image:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=700&q=85",tag:"Favorito"},
 {id:2,name:"Pizza artesanal",category:"Pizzas",price:550,description:"Masa artesanal, mozzarella y salsa de tomate de la casa.",image:"https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=700&q=85",tag:"Popular"},
 {id:3,name:"Pasta cremosa",category:"Pastas",price:460,description:"Pasta al dente con salsa cremosa y parmesano.",image:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=700&q=85",tag:""},
-{id:4,name:"Ensalada fresca",category:"Ensaladas",price:325,description:"Vegetales frescos, aguacate y aderezo de la casa.",image:"https://images.unsplash.com/photo-1512621776951-a57141f2e?auto=format&fit=crop&w=700&q=85",tag:""},
+{id:4,name:"Ensalada fresca",category:"Ensaladas",price:325,description:"Vegetales frescos, aguacate y aderezo de la casa.",image:"https://images.unsplash.com/photo-1512621776951-a57141f2e3a0?auto=format&fit=crop&w=700&q=85",tag:""},
 {id:5,name:"Pollo a la parrilla",category:"Platos fuertes",price:495,description:"Pollo jugoso acompañado de guarnición del día.",image:"https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=700&q=85",tag:""},
 {id:6,name:"Tacos especiales",category:"Platos fuertes",price:375,description:"Tres tacos con vegetales, proteína y salsa fresca.",image:"https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=700&q=85",tag:""},
-{id:7,name:"Limonada natural",category:"Bebidas",price:140,description:"Limón recién exprimido, hielo y un toque de menta.",image:"https://images.unsplash.com/photo-1513558161293-c9a7d1e5e?auto=format&fit=crop&w=700&q=85",tag:""},
+{id:7,name:"Limonada natural",category:"Bebidas",price:140,description:"Limón recién exprimido, hielo y un toque de menta.",image:"https://images.unsplash.com/photo-1513558161293-c9a7d1e5e36f?auto=format&fit=crop&w=700&q=85",tag:""},
 {id:8,name:"Cheesecake",category:"Postres",price:220,description:"Postre cremoso con base crujiente y fruta.",image:"https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=700&q=85",tag:""}
 ];
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
