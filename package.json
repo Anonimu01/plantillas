@@ -7,7 +7,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "check": "node --check server/index.js",
+    "check": "node --check server/index.js && node --check server/migrate.js && node --check server/create-admin.js",
+    "db:migrate": "node server/migrate.js",
     "admin:create": "node server/create-admin.js"
   },
   "engines": {
