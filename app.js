@@ -47,3 +47,5 @@ const reservationForm=document.getElementById("reservationForm");if(reservationF
 renderCategories();renderProducts();renderCart();syncContactLinks();syncRestaurantBrand();
 // API de lectura para el módulo de checkout (mantiene el carrito privado).
 window.getCart = () => cart.map(item => ({...item}));
+// Vacía el carrito únicamente cuando el flujo de confirmación lo autoriza.
+window.clearCart = () => { cart = []; renderCart(); };
