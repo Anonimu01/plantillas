@@ -1,0 +1,31 @@
+name: Install package checks
+
+on:
+  push:
+    branches:
+      - main
+      - integracion/preparacion-base-datos
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check JavaScript syntax
+        run: npm run check
+      - name: Check installer shell syntax
+        run: |
+          sh -n scripts/install.sh
+          sh -n scripts/start-container.sh
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          POSTGRES_PASSWORD=ci-temporary-password docker compose config --quiet
