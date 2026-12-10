@@ -6,7 +6,7 @@
 - HTTPS en producción.
 
 ## 1. Preparar la base de datos
-Ejecuta primero `database/schema.sql` en una base nueva. Después ejecuta `database/backend-migration.sql` sobre esa misma base. La segunda migración agrega el identificador público del pedido y el hash del token de confirmación.
+Ejecuta en orden `database/schema.sql`, `database/backend-migration.sql` y `database/payments-migration.sql` sobre la misma base.
 
 ## 2. Configurar variables
 Copia `.env.example` a `.env` y completa `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Usa una contraseña administrativa larga y un secreto JWT aleatorio de al menos 32 caracteres. No subas `.env` a Git.
