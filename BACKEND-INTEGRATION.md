@@ -1,9 +1,9 @@
 # Integración frontend y backend — Sabor & Brasa
 
-La aplicación se sirve desde el mismo servidor Express y usa rutas relativas `/api`; por eso, en la instalación estándar, el sitio y el backend deben publicarse bajo el mismo dominio HTTPS.
+La instalación Docker sirve el frontend y la API desde el mismo servidor Express y usa rutas relativas `/api`; por eso, en la instalación estándar, el sitio y el backend deben publicarse bajo el mismo dominio HTTPS.
 
 ## Catálogo público
-`app.js` solicita `GET /api/products` y `GET /api/categories`. La API obtiene los productos activos, sus categorías, variantes y galerías desde PostgreSQL. Si la API no responde, el frontend conserva un catálogo local de demostración: en producción debe comprobarse la disponibilidad del backend y no tomar ese catálogo de respaldo como inventario real.
+`app.js` solicita `GET /api/products` y `GET /api/categories`. La API obtiene los productos activos, sus categorías, variantes y galerías desde PostgreSQL. El frontend conserva un catálogo local de demostración como respaldo si la API no responde; ese comportamiento debe desactivarse o limitarse al modo de desarrollo antes de producción para no presentar datos ficticios como inventario real.
 
 ## Panel administrativo
 `admin-api.js` autentica con `POST /api/admin/login`, valida sesión con `GET /api/admin/me` y usa estas rutas protegidas:
@@ -29,8 +29,8 @@ Esta ruta está implementada en el código, pero debe validarse con la documenta
 El backend valida que las imágenes sean URL HTTPS y guarda esas direcciones y galerías en PostgreSQL. Aún no existe carga de archivos ni almacenamiento de objetos integrado. Se necesita elegir un proveedor compatible con el modelo de distribución del producto y añadir sus credenciales de servidor; no guardar archivos en una carpeta efímera del hosting como solución de producción.
 
 ## Límites y trabajo pendiente
-1. Integrar un proveedor de almacenamiento permanente de imágenes y una interfaz de carga en el panel.
-2. Revisar el modo de respaldo del catálogo para que una API caída no muestre productos de demostración en producción.
+1. Desactivar el respaldo de productos ficticios al usar `NODE_ENV=production`.
+2. Integrar un proveedor de almacenamiento permanente de imágenes y una interfaz de carga en el panel.
 3. Exponer la configuración del restaurante que ya tiene rutas backend.
 4. Verificar el flujo completo de pedidos y reseñas con PostgreSQL real.
 5. Verificar Dodo en modo de prueba y luego en producción.
