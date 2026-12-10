@@ -6,12 +6,19 @@ const seedProducts=[
 {id:5,name:"Pollo a la parrilla",category:"Platos fuertes",price:495,description:"Pollo jugoso acompañado de guarnición del día.",image:"https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=700&q=85",tag:""},
 {id:6,name:"Tacos especiales",category:"Platos fuertes",price:375,description:"Tres tacos con vegetales, proteína y salsa fresca.",image:"https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=700&q=85",tag:""},
 {id:7,name:"Limonada natural",category:"Bebidas",price:140,description:"Limón recién exprimido, hielo y un toque de menta.",image:"https://images.unsplash.com/photo-1513558161293-c9a7d1e5e36f?auto=format&fit=crop&w=700&q=85",tag:""},
-{id:8,name:"Cheesecake",category:"Postres",price:220,description:"Postre cremoso con base crujiente y fruta.",image:"https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=700&q=85",tag:""}
+{id:8,name:"Cheesecake",category:"Postres",price:220,description:"Postre cremoso con base crujiente y fruta.",image:"https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=700&q=85",tag:""},
+{id:9,name:"Alitas BBQ",category:"Entradas",price:390,description:"Alitas doradas bañadas en salsa BBQ.",image:"https://images.unsplash.com/photo-1527477396000-e27163b481c2?w=700&q=85",tag:"Nuevo"},
+{id:10,name:"Papas fritas",category:"Entradas",price:180,description:"Papas crujientes con salsa de la casa.",image:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85",tag:""},
+{id:11,name:"Sándwich de pollo",category:"Sándwiches",price:310,description:"Pan tostado, pollo sazonado y vegetales frescos.",image:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=700&q=85",tag:"Nuevo"},
+{id:12,name:"Nachos cargados",category:"Entradas",price:340,description:"Nachos con queso, vegetales y salsa especial.",image:"https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?w=700&q=85",tag:""},
+{id:13,name:"Arroz especial",category:"Arroces",price:420,description:"Arroz salteado con vegetales y proteína.",image:"https://images.unsplash.com/photo-1512058564366-18510be2db19?w=700&q=85",tag:"Nuevo"},
+{id:14,name:"Batida de fresa",category:"Bebidas",price:190,description:"Batida cremosa de fresa preparada al momento.",image:"https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=700&q=85",tag:""},
+{id:15,name:"Flan casero",category:"Postres",price:160,description:"Flan suave con caramelo.",image:"https://images.unsplash.com/photo-1551024506-0ccd828d307d?w=700&q=85",tag:""}
 ];
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch(error){console.warn("No se pudo guardar en este navegador:",error)}};
 let products=read("sabor_products",seedProducts),ads=read("sabor_ads",[{title:"¡Un antojo merece premio!",text:"Pregunta por nuestro combo especial de la semana.",button:"Ver promociones"}]),cart=[];
-if(!Array.isArray(products)||products.length===0){products=[...seedProducts];write("sabor_products",products)}
+if(!Array.isArray(products)||products.length===0){products=[...seedProducts];write("sabor_products",products)}else{const ids=new Set(products.map(p=>Number(p.id)));const missing=seedProducts.filter(p=>!ids.has(Number(p.id)));if(missing.length){products=[...products,...missing];write("sabor_products",products)}}
 // Corrige referencias de imágenes incompletas que ya estuvieran guardadas en el navegador.
 const repairProductImageUrl=url=>typeof url==="string"?url
   .replace("photo-1512621776951-a57141f2e","photo-1512621776951-a57141f2e3a0")
