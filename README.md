@@ -24,6 +24,13 @@ Abre `index.html` en un navegador o sirve la carpeta con cualquier servidor est�
 ## Importante sobre esta primera versión
 El panel usa `localStorage`: los datos se guardan únicamente en el navegador y dispositivo donde se editan. No es todavía un panel multiusuario ni sincroniza cambios entre dispositivos. El checkout genera un mensaje de WhatsApp; no procesa pagos. Las reservas son solicitudes pendientes, no confirmaciones automáticas. Para producción se necesita autenticación, API/backend, persistencia central, validación de datos y protección de rutas administrativas.
 
+## Pedidos y reseñas
+- Los pedidos en modo demostración se registran en `localStorage` y aparecen en el panel administrativo.
+- El mensaje de WhatsApp incluye un enlace individual para que el cliente confirme la recepción después de recibir el pedido.
+- Tras confirmar, el cliente puede calificar cada producto; las reseñas quedan pendientes de moderación y solo las publicadas aparecen en las tarjetas.
+- La página `confirmar-pedido.html` necesita el mismo navegador/origen donde se creó el pedido mientras no exista API compartida.
+- Para producción, implementa el contrato de `BACKEND-INTEGRATION.md` y aplica las restricciones de `database/schema.sql`. El navegador no puede verificar compras ni proteger el estado de entrega por sí solo.
+
 ## Personalización
 - Colores y temas: variables CSS al inicio de `styles.css`.
 - Productos y datos de muestra: `seedProducts` en `app.js`.
