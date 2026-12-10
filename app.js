@@ -20,8 +20,39 @@ function syncContactLinks(){const href="https://wa.me/"+restaurantPhone();["what
 function syncRestaurantBrand(){const settings=read("sabor_settings",{name:"Sabor & Brasa"});const name=settings.name||"Sabor & Brasa";document.querySelectorAll("#brandName,#footerBrandName").forEach(el=>el.textContent=name);document.querySelectorAll("#footerCopyrightName").forEach(el=>el.textContent=name);document.querySelectorAll("#brandMark,#footerBrandMark").forEach(el=>{el.hidden=!!settings.logo});document.querySelectorAll("#brandLogo,#footerBrandLogo").forEach(el=>{if(settings.logo){el.src=settings.logo;el.hidden=false}else{el.removeAttribute("src");el.hidden=true}});document.title=name+" | Restaurante"}
 const categories=()=>["Todos",...new Set([...categoriesSaved,...products.map(p=>p.category)].filter(Boolean))];
 function renderCategories(){const el=document.getElementById("categoryTabs");if(!el)return;el.innerHTML=categories().map(c=>'<button class="'+(activeCategory===c?"active":"")+'" data-category="'+escapeHtml(c)+'">'+escapeHtml(c)+'</button>').join("");el.querySelectorAll("button").forEach(b=>b.onclick=()=>{activeCategory=b.dataset.category;renderCategories();renderProducts()})}
-function productImages(p){return [...new Set([...(Array.isArray(p.images)?p.images:[]),p.image].filter(Boolean))].slice(0,6)}
-function fallbackImage(category=""){const id=/bebida/i.test(category)?"photo-1513558161293-c9a7d1e5e":/ensalada/i.test(category)?"photo-1512621776951-a57141f2e3a0":"photo-1546069901-ba9599a7e63c";return "https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=900&q=85"}
+const galleryPhotos={
+  "Bebidas":[
+    "photo-1513558161293-c9a7d1e5e36f","photo-1517701604599-bb29b565090c","photo-1515003197210-e0cd7184f8b5","photo-1544145945-f90425340c7e","photo-1556679343-c7306c1976bc","photo-1499638673689-79a0b5115d87"
+  ],
+  "Ensaladas":[
+    "photo-1512621776951-a57141f2e3a0","photo-1540420773420-3366772f4999","photo-1511690743698-d9d85f2fbf38","photo-1547592180-85f173990554","photo-1518977676601-b53f82aba655","photo-1490645935967-10de6ba17061"
+  ],
+  "Pizzas":[
+    "photo-1574071318508-1cdbab80d002","photo-1513104890138-7c749659a591","photo-1571407970349-bc81e7e96d47","photo-1579751626657-72bc17010498","photo-1604917877934-07d8d248d396","photo-1593560708920-61dd98c46a4e"
+  ],
+  "Postres":[
+    "photo-1533134242443-d4fd215305ad","photo-1578985545062-69928b1d9587","photo-1567171466295-4afa63d45416","photo-1488477181946-6428a0291777","photo-1551879400-111a9087cd86","photo-1571115177098-24ec42ed204d"
+  ],
+  "Hamburguesas":[
+    "photo-1568901346375-23c9450c58cd","photo-1550547660-d9450f859349","photo- burger-placeholder","photo-1568901346375-23c9450c58cd","photo-1553979459-d2229ba7433a","photo-1561758033-d89a9ad46330"
+  ],
+  "Pastas":[
+    "photo-1473093295043-cdd812d0e601","photo- pasta-placeholder","photo- pasta-placeholder2","photo- pasta-placeholder3","photo- pasta-placeholder4","photo- pasta-placeholder5"
+  ],
+  "Platos fuertes":[
+    "photo-1532550907401-a500c9a57435","photo-1546069901-ba9599a7e63c","photo-1547592180-85f173990554","photo-1512621776951-a57141f2e3a0","photo-1544025162-d76694265947","photo-1504674900247-0877df9cc836"
+  ]
+};
+function photoUrl(id){return "https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=900&q=85"}
+function productImages(p){
+  const category=String(p.category||"");
+  const key=Object.keys(galleryPhotos).find(k=>category.toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
+  const defaults=galleryPhotos[key].filter(id=>!id.includes("placeholder")).map(photoUrl);
+  const supplied=[...(Array.isArray(p.images)?p.images:[]),p.image].filter(u=>typeof u==="string"&&/^https?:\\/\\//i.test(u));
+  const unique=[...new Set([...supplied,...defaults])];
+  return unique.slice(0,6);
+}
+function fallbackImage(category=""){const key=Object.keys(galleryPhotos).find(k=>String(category).toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";return photoUrl(galleryPhotos[key][0])}
 function renderProducts(){const grid=document.getElementById("productGrid");if(!grid)return;const list=products.filter(p=>activeCategory==="Todos"||p.category===activeCategory);if(!list.length){grid.innerHTML='<p class="empty-cart">No hay productos en esta categoría.</p>';return}grid.innerHTML=list.map(p=>'<article class="product-card"><button class="product-open" type="button" data-detail="'+p.id+'"><div class="product-image"><img loading="lazy" src="'+escapeHtml(productImages(p)[0]||fallbackImage(p.category))+'" alt="'+escapeHtml(p.name)+'" onerror="this.onerror=null;this.src=\''+fallbackImage(p.category)+'\'"></div><div class="product-info"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description||"Preparado al momento.")+'</p><div class="product-bottom"><span class="price">'+money(p.price)+'</span><span>Ver opciones</span></div></div></button><button class="add-button quick-add" data-add="'+p.id+'">+</button></article>').join("");grid.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addToCart(Number(b.dataset.add)));grid.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.detail)))}
 function openProductDetail(id){const p=products.find(x=>Number(x.id)===id);if(!p)return;const modal=document.getElementById("productDetail");if(!modal)return;const imgs=productImages(p),variants=Array.isArray(p.variants)?p.variants:[];let photo=imgs[0]||fallbackImage(p.category);modal.innerHTML='<div class="detail-backdrop" data-close></div><section class="detail-panel" role="dialog" aria-modal="true"><button class="detail-close" data-close aria-label="Cerrar">×</button><div><img class="detail-main-image" id="detailPhoto" src="'+escapeHtml(photo)+'" alt="'+escapeHtml(p.name)+'"><div class="detail-thumbs" aria-label="Galería de imágenes">'+imgs.map((u,i)=>'<button type="button" data-photo="'+i+'" class="'+(i===0?'active':'')+'" aria-label="Ver imagen '+(i+1)+'" aria-pressed="'+(i===0?'true':'false')+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="'+escapeHtml(p.name)+' - Foto '+(i+1)+'"></button>').join("")+'</div></div><div class="detail-copy"><span class="eyebrow">'+escapeHtml(p.category||"Producto")+'</span><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(p.description||"")+'</p><label>Variedad<select id="detailVariant"><option value="">Normal</option>'+variants.map((v,i)=>'<option value="'+i+'">'+escapeHtml(v.name)+' — '+money(Number(v.price??p.price))+'</option>').join("")+'</select></label><label>Cantidad<input id="detailQty" type="number" min="1" value="1"></label><b class="price" id="detailPrice">'+money(p.price)+'</b><button class="btn btn-primary full" id="detailAdd">Agregar al carrito</button></div></section>';modal.hidden=false;modal.querySelectorAll("[data-close]").forEach(x=>x.onclick=()=>modal.hidden=true);modal.querySelectorAll("[data-photo]").forEach(x=>x.onclick=()=>{photo=imgs[Number(x.dataset.photo)];modal.querySelector("#detailPhoto").src=photo;modal.querySelectorAll("[data-photo]").forEach((b,i)=>{const active=i===Number(x.dataset.photo);b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))})});modal.querySelector("#detailVariant").onchange=e=>{const v=variants[Number(e.target.value)];modal.querySelector("#detailPrice").textContent=money(Number(v?.price??p.price))};modal.querySelector("#detailAdd").onclick=()=>{const v=variants[Number(modal.querySelector("#detailVariant").value)],qty=Math.max(1,Math.floor(Number(modal.querySelector("#detailQty").value)||1));addToCart(id,qty,v||null,photo);modal.hidden=true;drawer(true)}}
 
