@@ -88,7 +88,15 @@
     const order=await getOrder(); if(!order)return;
     const d=order.delivery,c=order.customer;
     const message="PEDIDO CON PAGO EN EFECTIVO AL RECIBIR\nCliente: "+c.name+"\nCorreo: "+c.email+"\nTeléfono: "+c.phone+"\nDirección: "+d.address+", "+d.district+", "+d.city+"\nReferencia: "+(d.reference||"N/A")+"\nMapa: https://www.google.com/maps?q="+d.latitude+","+d.longitude+"\n\n"+order.lines+"\nTOTAL: RD$"+order.total.toLocaleString("es-DO");
-    window.open("https://wa.me/"+String((JSON.parse(localStorage.getItem("sabor_settings")||"{}").phone)||"18090000000").replace(/\D/g,"")+"?text="+encodeURIComponent(message),"_blank","noopener");
+    const whatsappUrl="https://wa.me/"+String((JSON.parse(localStorage.getItem("sabor_settings")||"{}").phone)||"18090000000").replace(/\D/g,"")+"?text="+encodeURIComponent(message);
+    const whatsappWindow=window.open(whatsappUrl,"_blank");
+    if(!whatsappWindow){
+      alert("No se pudo abrir WhatsApp. Permite las ventanas emergentes e inténtalo de nuevo. Tu carrito sigue intacto.");
+      return;
+    }
+    whatsappWindow.opener=null;
+    window.clearCart?.();
+    status("Pedido preparado para WhatsApp. El carrito se vació automáticamente.");
   });
   /* Pago con tarjeta: después de validar la dirección, solicita el checkout seguro de Dodo Payments. */
   $("#dodoCheckout")?.addEventListener("click",async()=>{
