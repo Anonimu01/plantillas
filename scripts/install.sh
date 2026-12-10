@@ -37,4 +37,4 @@ fi
 echo
 echo "Revisa .env, especialmente dominio, correo y configuración opcional de pagos."
 echo "Después ejecuta: docker compose up -d --build"
-echo "Para crear o cambiar el administrador: docker compose exec app npm run admin:create"
+echo "Cuando la aplicación esté activa, crea el administrador con: docker compose exec app npm run admin:create"
