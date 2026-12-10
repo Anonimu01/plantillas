@@ -209,7 +209,7 @@ app.post("/api/reviews", asyncRoute(async(req,res)=>{
 }));
 app.get("/api/admin/orders", auth, asyncRoute(async(req,res)=>{
   const status=req.query.status;
-  const {rows}=await pool.query(`SELECT o.public_id AS id,o.status,o.total,o.currency,o.delivery_address AS delivery,o.created_at AS "createdAt",
+  const {rows}=await pool.query(`SELECT o.public_id AS id,o.status,o.total,o.currency,o.payment_status,o.payment_provider,o.payment_id,o.delivery_address AS delivery,o.created_at AS "createdAt",
     json_build_object('name',c.name,'email',c.email,'phone',c.phone) AS customer,
     (SELECT json_agg(json_build_object('id',i.id,'productId',i.product_id,'name',i.product_name,'variant',i.variant_name,'quantity',i.quantity,'unitPrice',i.unit_price,'imageUrl',i.selected_image_url)) FROM order_items i WHERE i.order_id=o.id) AS items
     FROM orders o JOIN customers c ON c.id=o.customer_id WHERE ($1::text IS NULL OR o.status=$1) ORDER BY o.created_at DESC LIMIT 500`,[status||null]);
