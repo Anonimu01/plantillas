@@ -141,7 +141,9 @@ function productImages(p){
  const supplied=[p.image,...(Array.isArray(p.images)?p.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://"));
  return [...new Set(supplied)];
 }
-function variantImages(v){return [...new Set([v?.image,...(Array.isArray(v?.images)?v.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://")))]}
+function imageIdentity(url){const m=String(url||"").match(/photo-[^?&/]+/);return m?m[0]:String(url||"").split("?")[0]}
+function uniqueImages(urls){const seen=new Set();return urls.filter(u=>{if(typeof u!=="string"||!u.startsWith("https://"))return false;const id=imageIdentity(u);if(seen.has(id))return false;seen.add(id);return true})}
+function variantImages(v){return uniqueImages([v?.image,...(Array.isArray(v?.images)?v.images:[])])}
 function fallbackImage(category=""){
  const key=Object.keys(galleryPhotos).find(k=>String(category).toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
  return photoUrl(galleryPhotos[key][1]||galleryPhotos[key][0]);
@@ -158,31 +160,32 @@ function renderProducts(){
 function openProductDetail(id){
  const p=products.find(x=>Number(x.id)===id);if(!p)return;
  const modal=document.getElementById("productDetail");if(!modal)return;
- const variants=Array.isArray(p.variants)?p.variants:[];let selected=-1,imgs=productImages(p);
+ const variants=Array.isArray(p.variants)?p.variants:[];let selected=-1,imgs=productImages(p),activeImage=imgs[0]||"";
  const drawGallery=()=>{
   const gallery=modal.querySelector("#detailGallery");
   if(!imgs.length){gallery.innerHTML='<p class="detail-hint">Este producto todavía no tiene fotografías cargadas.</p>';return}
-  gallery.innerHTML='<img class="detail-main-image" id="detailPhoto" alt="'+escapeHtml(p.name)+'" src="'+escapeHtml(imgs[0])+'"><div class="detail-thumbs">'+imgs.slice(1).map((u,i)=>'<button type="button" data-photo="'+(i+1)+'" aria-label="Ver foto '+(i+2)+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="Foto '+(i+2)+'"></button>').join("")+'</div>';
+  activeImage=imgs[0]||"";
+  gallery.innerHTML='<img class="detail-main-image" id="detailPhoto" alt="'+escapeHtml(selected>=0?variants[selected].name:p.name)+'" src="'+escapeHtml(activeImage)+'"><div class="detail-thumbs">'+imgs.slice(1).map((u,i)=>'<button type="button" data-photo="'+(i+1)+'" aria-label="Ver foto '+(i+2)+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="Foto '+(i+2)+'"></button>').join("")+'</div>';
   const mainImg=modal.querySelector("#detailPhoto");
   mainImg.onerror=()=>{mainImg.onerror=null;gallery.innerHTML="<p class=\"detail-hint\">La fotografía principal de esta variedad no está disponible.</p>"};
   modal.querySelectorAll(".detail-thumbs img").forEach((thumb,i)=>{thumb.onerror=()=>{thumb.onerror=null;thumb.closest("button").hidden=true}});
-  modal.querySelectorAll("[data-photo]").forEach(b=>b.onclick=()=>{mainImg.src=imgs[Number(b.dataset.photo)];modal.querySelectorAll("[data-photo]").forEach(x=>x.classList.toggle("active",x===b))});
+  modal.querySelectorAll("[data-photo]").forEach(b=>b.onclick=()=>{activeImage=imgs[Number(b.dataset.photo)];mainImg.src=activeImage;modal.querySelectorAll("[data-photo]").forEach(x=>x.classList.toggle("active",x===b))});
  };
  modal.innerHTML='<div class="detail-backdrop" data-close></div><section class="detail-panel" role="dialog" aria-modal="true"><button class="detail-close" data-close aria-label="Cerrar">×</button><div id="detailGallery"></div><div class="detail-copy"><span class="eyebrow">'+escapeHtml(p.category||"Producto")+'</span><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(p.description||"")+'</p><label>Variedad<select id="detailVariant"><option value="">Normal — '+money(p.price)+'</option>'+variants.map((v,i)=>'<option value="'+i+'">'+escapeHtml(v.name)+' — '+money(Number(v.price??p.price))+'</option>').join("")+'</select></label><small id="variantGalleryStatus" class="detail-hint"></small><label>Cantidad<input id="detailQty" type="number" min="1" value="1"></label><b class="price" id="detailPrice">'+money(p.price)+'</b><button class="btn btn-primary full" id="detailAdd">Agregar al carrito</button></div></section>';
  modal.hidden=false;modal.querySelectorAll("[data-close]").forEach(x=>x.onclick=()=>modal.hidden=true);
  drawGallery();modal.querySelector("#variantGalleryStatus").textContent=imgs.length?imgs.length+" fotografía(s) cargada(s)": "Esta variedad todavía no tiene fotografías.";
  modal.querySelector("#detailVariant").onchange=e=>{
   selected=e.target.value===""?-1:Number(e.target.value);const v=selected<0?null:variants[selected];
-  imgs=v?variantImages(v):productImages(p);drawGallery();
+  imgs=v?variantImages(v):productImages(p);activeImage=imgs[0]||"";drawGallery();
   modal.querySelector("#variantGalleryStatus").textContent=imgs.length?imgs.length+" fotografía(s) cargada(s) para esta variedad.":"Esta variedad todavía no tiene fotografías.";
   modal.querySelector("#detailPrice").textContent=money(Number(v?.price??p.price));
  };
- modal.querySelector("#detailAdd").onclick=()=>{const v=selected<0?null:variants[selected],qty=Math.max(1,Math.floor(Number(modal.querySelector("#detailQty").value)||1));addToCart(id,qty,v,imgs[0]);modal.hidden=true;drawer(true)};
+ modal.querySelector("#detailAdd").onclick=()=>{const v=selected<0?null:variants[selected],qty=Math.max(1,Math.floor(Number(modal.querySelector("#detailQty").value)||1));addToCart(id,qty,v,activeImage||imgs[0]||v?.image||p.image);modal.hidden=true;drawer(true)};
 }
 
 function adMarkup(){const a=ads[adIndex%Math.max(ads.length,1)]||{title:"Promociones especiales",text:"Descubre nuestras novedades.",button:"Ver menú"};return '<div class="ad-carousel"><div><span class="eyebrow" style="color:#ffd18a">PROMOCIÓN ESPECIAL</span><h3>'+escapeHtml(a.title)+'</h3><p>'+escapeHtml(a.text)+'</p></div><a class="btn" href="#contacto">'+escapeHtml(a.button||"Conocer más")+' →</a><div class="ad-dots">'+ads.map((_,i)=>'<i class="'+(i===adIndex?"active":"")+'"></i>').join("")+'</div></div>'}
 function escapeHtml(s=""){return String(s).replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;", "\'":"&#39;"}[c]))}
-function addToCart(id,qty=1,variant=null,image=null){const p=products.find(x=>x.id===id);if(!p)return;const name=variant?.name||"Normal",price=Number(variant?.price??p.price),selectedImage=image||variant?.image||productImages(p)[0]||fallbackImage(p.category),key=id+"::"+name;const line=cart.find(x=>x.key===key);if(line)line.qty+=qty;else cart.push({...p,key,variant:name,price,image:selectedImage,qty});renderCart()}
+function addToCart(id,qty=1,variant=null,image=null){const p=products.find(x=>x.id===id);if(!p)return;const name=variant?.name||"Normal",price=Number(variant?.price??p.price),selectedImage=image||variant?.image||productImages(p)[0]||"",key=id+"::"+name+"::"+imageIdentity(selectedImage);const line=cart.find(x=>x.key===key);if(line)line.qty+=qty;else cart.push({...p,key,variant:name,price,image:selectedImage,qty});renderCart()}
 function changeCartQty(key,delta){const x=cart.find(y=>y.key===key);if(!x)return;x.qty+=delta;if(x.qty<=0)cart=cart.filter(y=>y.key!==key);renderCart()}
 function renderCart(){const count=cart.reduce((s,x)=>s+x.qty,0),total=cart.reduce((s,x)=>s+x.price*x.qty,0),countEl=document.getElementById("cartCount"),totalEl=document.getElementById("cartTotal"),items=document.getElementById("cartItems");if(countEl)countEl.textContent=count;if(totalEl)totalEl.textContent=money(total);if(!items)return;items.innerHTML=cart.length?cart.map(x=>'<div class="cart-line"><img class="cart-thumb" src="'+escapeHtml(x.image||fallbackImage(x.category))+'" alt="'+escapeHtml(x.name)+'"><div class="cart-line-info"><b>'+escapeHtml(x.name)+'</b><small>'+escapeHtml(x.variant)+' · '+money(x.price)+'</small><div class="qty-control"><button data-minus="'+escapeHtml(x.key)+'">−</button><b>'+x.qty+'</b><button data-plus="'+escapeHtml(x.key)+'">+</button><button class="remove-line" data-remove="'+escapeHtml(x.key)+'">Quitar</button></div></div><strong>'+money(x.qty*x.price)+'</strong></div>').join(""):'<p class="empty-cart">Tu carrito está vacío. ¡Agrega algo delicioso!</p>';items.querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>changeCartQty(b.dataset.minus,-1));items.querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>changeCartQty(b.dataset.plus,1));items.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart=cart.filter(x=>x.key!==b.dataset.remove);renderCart()})}
 
