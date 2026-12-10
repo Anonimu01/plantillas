@@ -155,9 +155,13 @@ app.post("/api/orders", asyncRoute(async(req,res)=>{
     const code=randomCode();
     const ord=await client.query("INSERT INTO orders(customer_id,status,subtotal,total,currency,delivery_address,public_id,confirmation_token_hash) VALUES($1,'pendiente',$2,$2,'DOP',$3,$4,$5) RETURNING id,public_id,status,total,created_at",[customer.rows[0].id,total,JSON.stringify(input.delivery),code,sha256(confirmationToken)]);
     const order=ord.rows[0];
-    for(const item of resolved) await client.query("INSERT INTO order_items(order_id,product_id,variant_id,product_name,variant_name,quantity,unit_price,selected_image_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[order.id,item.product.id,item.product.variant_id,item.product.name,item.product.variant_name||item.variantName,item.quantity,item.price,item.image]);
+    const savedItems=[];
+    for(const item of resolved) {
+      const saved=await client.query("INSERT INTO order_items(order_id,product_id,variant_id,product_name,variant_name,quantity,unit_price,selected_image_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING id",[order.id,item.product.id,item.product.variant_id,item.product.name,item.product.variant_name||item.variantName,item.quantity,item.price,item.image]);
+      savedItems.push({id:saved.rows[0].id,productId:item.product.id,name:item.product.name,variant:item.product.variant_name||item.variantName,quantity:item.quantity,unitPrice:item.price,imageUrl:item.image});
+    }
     await client.query("COMMIT");
-    res.status(201).json({ order:{ id:order.public_id,status:order.status,total:Number(order.total),createdAt:order.created_at,customer:input.customer,delivery:input.delivery,items:resolved.map(x=>({productId:x.product.id,name:x.product.name,variant:x.product.variant_name||x.variantName,quantity:x.quantity,unitPrice:x.price,imageUrl:x.image})) },confirmationToken });
+    res.status(201).json({ order:{ id:order.public_id,status:order.status,total:Number(order.total),createdAt:order.created_at,customer:input.customer,delivery:input.delivery,items:savedItems },confirmationToken });
   } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
 }));
 app.post("/api/orders/:id/customer-confirmation", asyncRoute(async(req,res)=>{
