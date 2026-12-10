@@ -31,7 +31,7 @@
 </main>
 <footer><a class="brand footer-brand" href="#"><span class="brand-mark" id="footerBrandMark">S</span><img class="brand-logo" id="footerBrandLogo" alt="Logo del restaurante"><span><b id="footerBrandName">Sabor &amp; Brasa</b><small>COCINA CON PASIÓN</small></span></a><p>© <span id="year"></span> <span id="footerCopyrightName">Sabor &amp; Brasa</span>. Todos los derechos reservados.</p><a href="admin.html">Administración</a></footer>
 <div class="drawer-backdrop" id="drawerBackdrop"></div><aside class="cart-drawer" id="cartDrawer"><div class="drawer-head"><h3>Tu pedido</h3><button id="closeCart" aria-label="Cerrar">✕</button></div><div id="cartItems" class="cart-items"></div>
-<section id="deliveryCheckout" class="delivery-checkout" aria-labelledby="deliveryTitle">
+<section id="deliveryCheckout" class="delivery-checkout" hidden aria-labelledby="deliveryTitle">
   <h4 id="deliveryTitle">📍 Coloca tu dirección de entrega</h4>
   <p>Completa tus datos y confirma el lugar exacto en el mapa. Puedes usar el GPS o buscar y mover el marcador manualmente.</p>
   <form id="deliveryForm">
@@ -54,8 +54,8 @@
     <div id="deliveryMap" role="application" aria-label="Mapa para seleccionar el punto de entrega"></div>
     <small id="mapStatus" aria-live="polite">Mueve el mapa y toca el lugar de entrega, o permite detectar tu ubicación.</small>
     <div class="checkout-actions">
-      <button class="btn btn-primary" id="whatsappCheckout" type="button">Enviar pedido por WhatsApp</button>
-      <button class="btn btn-outline" id="dodoCheckout" type="button">Pagar con Dodo Payments</button>
+      <button class="btn btn-primary" id="whatsappCheckout" type="button">Pago en efectivo</button>
+      <button class="btn btn-outline" id="dodoCheckout" type="button">Pago con tarjeta</button>
     </div>
   </form>
 </section>\n<div class="cart-total"><span>Total</span><b id="cartTotal">RD$0</b></div><button class="btn btn-outline full" id="checkoutButton" type="button">Coloca tu dirección ↓</button></aside>
