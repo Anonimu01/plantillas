@@ -1,37 +1,45 @@
-# Plantilla profesional de restaurante
+# Sabor & Brasa
 
-Plantilla responsive de restaurante inspirada en una experiencia visual tipo Sandy's, construida con HTML, CSS y JavaScript sin frameworks.
+Aplicación web de restaurante con frontend responsive, API Node.js/Express y persistencia PostgreSQL. Se puede instalar en un servidor propio con Docker Compose, sin depender de las cuentas del desarrollador ni de Render.
 
-## Incluye
-- Página pública con portada, historia, menú, contacto y reservas.
-- Catálogo con cuatro productos por fila en escritorio y tarjetas adaptables a móvil.
-- Carrusel de promociones insertado después de cada cuatro productos.
-- Categorías, galería individual (campo de imagen preparado para ampliación), carrito y pedido por WhatsApp.
-- Modo claro y oscuro.
-- Panel administrativo en `admin.html` para crear/eliminar productos y anuncios.
-- Formulario de solicitud de reserva que envía los datos por WhatsApp.
-- Diseño adaptable a escritorio, tablet y móvil.
+## Instalación en servidor
 
-## Ejecutar
-Para desarrollo visual, abre `index.html` o sirve la carpeta con un servidor estático. Para usar la API y los pedidos compartidos, instala y ejecuta el backend siguiendo `BACKEND-SETUP.md`.
+Consulta **[INSTALL.md](INSTALL.md)** y ejecuta:
 
-## Configuración obligatoria antes de publicar
-1. Cambia el teléfono de WhatsApp de ejemplo `18090000000` por el número real del restaurante, con código de país y sin símbolos.
-2. Sustituye el nombre, correo, textos, precios, imágenes y productos de demostración.
-3. Configura dominio y alojamiento HTTPS.
-4. Conecta el panel a un backend y base de datos antes de usarlo con varios administradores o clientes.
+```bash
+sh scripts/install.sh
+```
 
-## Importante sobre esta primera versión
-El panel usa `localStorage`: los datos se guardan únicamente en el navegador y dispositivo donde se editan. No es todavía un panel multiusuario ni sincroniza cambios entre dispositivos. El checkout genera un mensaje de WhatsApp; no procesa pagos. Las reservas son solicitudes pendientes, no confirmaciones automáticas. Para producción se necesita autenticación, API/backend, persistencia central, validación de datos y protección de rutas administrativas.
+El instalador genera un archivo `.env` local con secretos aleatorios. Revisa el dominio y la configuración, y luego inicia el paquete:
 
-## Pedidos y reseñas
-- Los pedidos en modo demostración se registran en `localStorage` y aparecen en el panel administrativo.
-- El mensaje de WhatsApp incluye un enlace individual para que el cliente confirme la recepción después de recibir el pedido.
-- Tras confirmar, el cliente puede calificar cada producto; las reseñas quedan pendientes de moderación y solo las publicadas aparecen en las tarjetas.
-- La página `confirmar-pedido.html` necesita el mismo navegador/origen donde se creó el pedido mientras no exista API compartida.
-- El backend inicial está en `server/index.js`; consulta `BACKEND-SETUP.md`. Ejecuta `database/schema.sql` y luego `database/backend-migration.sql`. El navegador no debe verificar compras ni proteger el estado de entrega por sí solo.
+```bash
+docker compose up -d --build
+docker compose exec app npm run admin:create
+```
 
-## Personalización
-- Colores y temas: variables CSS al inicio de `styles.css`.
-- Productos y datos de muestra: `seedProducts` en `app.js`.
-- Promociones de muestra: valor inicial de `sabor_ads` en `app.js`.
+La aplicación queda disponible en `http://SERVIDOR:8080` para la primera comprobación. Para producción configura HTTPS con un proxy inverso y actualiza las URLs de `.env`.
+
+## Arquitectura incluida
+
+- Frontend público responsive servido por Express.
+- API REST para catálogo, categorías, autenticación administrativa, pedidos, reseñas y panel.
+- PostgreSQL 16 en un volumen persistente de Docker.
+- Migraciones automáticas al iniciar el contenedor.
+- Healthchecks de base de datos y aplicación.
+- Secretos y credenciales configurables por instalación, fuera del repositorio.
+
+## Desarrollo local sin Docker
+
+Requiere Node.js 20+ y PostgreSQL 14+. Copia `.env.example` a `.env`, configura `DATABASE_URL`, instala dependencias con `npm install`, ejecuta `npm run db:migrate`, crea el administrador con `npm run admin:create` y arranca con `npm start`.
+
+## Integraciones que requieren cuenta del comprador
+
+Dodo Payments tiene código de checkout y webhook, pero requiere credenciales propias, configuración del producto y validación de eventos y firma en modo de prueba antes de habilitar pagos reales. Las fotografías todavía se guardan como URLs HTTPS; la carga a almacenamiento permanente externo no está integrada y debe completarse antes de producción si el administrador necesita subir imágenes desde el panel.
+
+No incluyas el archivo `.env`, claves privadas, contraseñas ni datos reales en un ZIP de distribución. Cada comprador debe configurar sus propias cuentas y credenciales.
+
+## Documentación
+
+- [Instalación completa](INSTALL.md)
+- [Configuración del backend](BACKEND-SETUP.md)
+- [Integración frontend/API y limitaciones conocidas](BACKEND-INTEGRATION.md)
