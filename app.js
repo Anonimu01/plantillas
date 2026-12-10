@@ -65,12 +65,10 @@ const galleryPhotos={
 };
 function photoUrl(id){return "https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=900&q=85"}
 function productImages(p){
- const key=Object.keys(galleryPhotos).find(k=>String(p.category||"").toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
- const defaults=galleryPhotos[key].map(photoUrl);
- const supplied=[p.image,...(Array.isArray(p.images)?p.images:[])].filter(u=>typeof u==="string"&&/^https?:\\/\\//i.test(u));
- return [...new Set([...supplied,...defaults])].slice(0,7);
+ const supplied=[p.image,...(Array.isArray(p.images)?p.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://"));
+ return [...new Set(supplied)].slice(0,7);
 }
-function variantImages(v){return [...new Set([v?.image,...(Array.isArray(v?.images)?v.images:[])].filter(u=>typeof u==="string"&&/^https?:\\/\\//i.test(u)))].slice(0,7)}
+function variantImages(v){return [...new Set([v?.image,...(Array.isArray(v?.images)?v.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://")))].slice(0,7)}
 function fallbackImage(category=""){
  const key=Object.keys(galleryPhotos).find(k=>String(category).toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
  return photoUrl(galleryPhotos[key][1]||galleryPhotos[key][0]);
