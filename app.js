@@ -12,6 +12,18 @@ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fa
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch(error){console.warn("No se pudo guardar en este navegador:",error)}};
 let products=read("sabor_products",seedProducts),ads=read("sabor_ads",[{title:"¡Un antojo merece premio!",text:"Pregunta por nuestro combo especial de la semana.",button:"Ver promociones"}]),cart=[];
 if(!Array.isArray(products)||products.length===0){products=[...seedProducts];write("sabor_products",products)}
+// Corrige referencias de imágenes incompletas que ya estuvieran guardadas en el navegador.
+const repairProductImageUrl=url=>typeof url==="string"?url
+  .replace("photo-1512621776951-a57141f2e","photo-1512621776951-a57141f2e3a0")
+  .replace("photo-1513558161293-c9a7d1e5e","photo-1513558161293-c9a7d1e5e36f"):url;
+let repairedSavedImages=false;
+products=products.map(p=>{
+  const image=repairProductImageUrl(p.image);
+  const images=Array.isArray(p.images)?p.images.map(repairProductImageUrl):p.images;
+  if(image!==p.image||(Array.isArray(p.images)&&images.some((url,i)=>url!==p.images[i])))repairedSavedImages=true;
+  return {...p,image,...(Array.isArray(images)?{images}:{})};
+});
+if(repairedSavedImages)write("sabor_products",products);
 
 let categoriesSaved=read("sabor_categories",[]);
 let activeCategory="Todos",adIndex=0;
