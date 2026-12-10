@@ -7,6 +7,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>.delivery-checkout{border-top:1px solid var(--line);padding-top:18px;margin-top:12px}.delivery-checkout[hidden]{display:none}.delivery-checkout h4{font:700 21px "Playfair Display";margin:8px 0}.delivery-checkout p,.delivery-checkout small{color:var(--muted);font-size:12px;line-height:1.5}.delivery-checkout form{display:grid;gap:11px}.delivery-checkout label{display:grid;gap:6px;font-size:11px;font-weight:700}.delivery-checkout input:not([type=checkbox]){width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}.delivery-checkout .form-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.map-actions,.checkout-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.map-actions .btn,.checkout-actions .btn{font-size:11px;padding:12px 8px}#deliveryMap{height:270px;border-radius:10px;z-index:1}.check-location{display:flex!important;align-items:flex-start;gap:8px}.check-location input{margin-top:2px}.delivery-checkout .full{width:100%}@media(max-width:480px){.delivery-checkout .form-row,.map-actions,.checkout-actions{grid-template-columns:1fr}#deliveryMap{height:240px}}</style>
 </head>
 <body>
 <header class="site-header">
@@ -31,4 +33,6 @@
 <div class="drawer-backdrop" id="drawerBackdrop"></div><aside class="cart-drawer" id="cartDrawer"><div class="drawer-head"><h3>Tu pedido</h3><button id="closeCart" aria-label="Cerrar">✕</button></div><div id="cartItems" class="cart-items"></div><div class="cart-total"><span>Total</span><b id="cartTotal">RD$0</b></div><button class="btn btn-primary full" id="checkoutButton">Enviar pedido por WhatsApp</button></aside>
 <a class="floating-whatsapp" id="floatingWhatsapp" href="https://wa.me/18090000000" target="_blank" rel="noopener" aria-label="Contactar por WhatsApp">◉</a>
 <script src="app.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="checkout.js"></script>
 </body></html>
