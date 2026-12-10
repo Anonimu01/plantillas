@@ -117,11 +117,17 @@
   /* Pago con tarjeta: después de validar la dirección, solicita el checkout seguro de Dodo Payments. */
   $("#dodoCheckout")?.addEventListener("click",async()=>{
     const order=await getOrder(); if(!order)return;
+    const button=$("#dodoCheckout");button.disabled=true;button.textContent="Preparando pago…";
     try{
-      const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:order.id,confirmationToken:order.confirmationToken,customer:order.customer,delivery:order.delivery,items:order.items,currency:order.currency,total:order.total})});
-      const result=await response.json();
-      if(!response.ok||!result.checkoutUrl) throw new Error(result.message||"La pasarela aún no está configurada en el servidor.");
+      status("Registrando el pedido y preparando el pago seguro…");
+      const saved=await createServerOrder(order);
+      Object.assign(order,saved.order,{confirmationToken:saved.confirmationToken});
+      persistOrder(order);
+      const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:order.id})});
+      const result=await response.json().catch(()=>({}));
+      if(!response.ok||!result.checkoutUrl) throw new Error(result.message||"Dodo no pudo crear la sesión de pago.");
+      status("Sesión de pago creada. Redirigiendo a Dodo Payments…");
       window.location.assign(result.checkoutUrl);
-    }catch(error){alert(error.message+" El botón está preparado, pero se necesita configurar el backend y las credenciales de Dodo Payments antes de cobrar.");}
+    }catch(error){alert(error.message+" El pedido no se ha cobrado. Si quedó registrado, seguirá pendiente en el panel.");button.disabled=false;button.textContent="Pago con tarjeta";}
   });
 })();
