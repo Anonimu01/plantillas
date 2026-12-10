@@ -66,9 +66,9 @@ const galleryPhotos={
 function photoUrl(id){return "https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=900&q=85"}
 function productImages(p){
  const supplied=[p.image,...(Array.isArray(p.images)?p.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://"));
- return [...new Set(supplied)].slice(0,7);
+ return [...new Set(supplied)];
 }
-function variantImages(v){return [...new Set([v?.image,...(Array.isArray(v?.images)?v.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://")))].slice(0,7)}
+function variantImages(v){return [...new Set([v?.image,...(Array.isArray(v?.images)?v.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://")))]}
 function fallbackImage(category=""){
  const key=Object.keys(galleryPhotos).find(k=>String(category).toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
  return photoUrl(galleryPhotos[key][1]||galleryPhotos[key][0]);
@@ -87,18 +87,20 @@ function openProductDetail(id){
  const modal=document.getElementById("productDetail");if(!modal)return;
  const variants=Array.isArray(p.variants)?p.variants:[];let selected=-1,imgs=productImages(p);
  const drawGallery=()=>{
-  const main=imgs[0]||fallbackImage(p.category);
-  modal.querySelector("#detailGallery").innerHTML='<img class="detail-main-image" id="detailPhoto" alt="'+escapeHtml(p.name)+'" src="'+escapeHtml(main)+'"><div class="detail-thumbs">'+imgs.slice(1,7).map((u,i)=>'<button type="button" data-photo="'+(i+1)+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="Foto '+(i+2)+'"></button>').join("")+'</div>';
-  const mainImg=modal.querySelector("#detailPhoto");mainImg.onerror=()=>{mainImg.onerror=null;mainImg.src=fallbackImage(p.category)};
+  const gallery=modal.querySelector("#detailGallery");
+  if(!imgs.length){gallery.innerHTML='<p class="detail-hint">Este producto todavía no tiene fotografías cargadas.</p>';return}
+  gallery.innerHTML='<img class="detail-main-image" id="detailPhoto" alt="'+escapeHtml(p.name)+'" src="'+escapeHtml(imgs[0])+'"><div class="detail-thumbs">'+imgs.slice(1).map((u,i)=>'<button type="button" data-photo="'+(i+1)+'" aria-label="Ver foto '+(i+2)+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="Foto '+(i+2)+'"></button>').join("")+'</div>';
+  const mainImg=modal.querySelector("#detailPhoto");
+  mainImg.onerror=()=>{mainImg.onerror=null;mainImg.alt="No se pudo cargar la fotografía"};
   modal.querySelectorAll("[data-photo]").forEach(b=>b.onclick=()=>{mainImg.src=imgs[Number(b.dataset.photo)];modal.querySelectorAll("[data-photo]").forEach(x=>x.classList.toggle("active",x===b))});
  };
  modal.innerHTML='<div class="detail-backdrop" data-close></div><section class="detail-panel" role="dialog" aria-modal="true"><button class="detail-close" data-close aria-label="Cerrar">×</button><div id="detailGallery"></div><div class="detail-copy"><span class="eyebrow">'+escapeHtml(p.category||"Producto")+'</span><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(p.description||"")+'</p><label>Variedad<select id="detailVariant"><option value="">Normal — '+money(p.price)+'</option>'+variants.map((v,i)=>'<option value="'+i+'">'+escapeHtml(v.name)+' — '+money(Number(v.price??p.price))+'</option>').join("")+'</select></label><small id="variantGalleryStatus" class="detail-hint"></small><label>Cantidad<input id="detailQty" type="number" min="1" value="1"></label><b class="price" id="detailPrice">'+money(p.price)+'</b><button class="btn btn-primary full" id="detailAdd">Agregar al carrito</button></div></section>';
  modal.hidden=false;modal.querySelectorAll("[data-close]").forEach(x=>x.onclick=()=>modal.hidden=true);
- drawGallery();modal.querySelector("#variantGalleryStatus").textContent=imgs.length>=7?"6 fotos adicionales":"Galería pendiente: "+Math.max(0,imgs.length-1)+" fotos adicionales";
+ drawGallery();modal.querySelector("#variantGalleryStatus").textContent=imgs.length?imgs.length+" fotografía(s) cargada(s)": "Esta variedad todavía no tiene fotografías.";
  modal.querySelector("#detailVariant").onchange=e=>{
   selected=e.target.value===""?-1:Number(e.target.value);const v=selected<0?null:variants[selected];
   imgs=v?variantImages(v):productImages(p);drawGallery();
-  modal.querySelector("#variantGalleryStatus").textContent=imgs.length>=7?"Esta variedad tiene 6 fotos adicionales":"Esta variedad tiene "+Math.max(0,imgs.length-1)+" fotos adicionales; completa las imágenes en el panel";
+  modal.querySelector("#variantGalleryStatus").textContent=imgs.length?imgs.length+" fotografía(s) cargada(s) para esta variedad.":"Esta variedad todavía no tiene fotografías.";
   modal.querySelector("#detailPrice").textContent=money(Number(v?.price??p.price));
  };
  modal.querySelector("#detailAdd").onclick=()=>{const v=selected<0?null:variants[selected],qty=Math.max(1,Math.floor(Number(modal.querySelector("#detailQty").value)||1));addToCart(id,qty,v,imgs[0]);modal.hidden=true;drawer(true)};
