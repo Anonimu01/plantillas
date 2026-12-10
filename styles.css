@@ -2,3 +2,11 @@
 /* Ajustes de interacción y panel administrativo */
 .cart-drawer{visibility:hidden;pointer-events:none}.cart-drawer.open{visibility:visible;pointer-events:auto}.drawer-backdrop.open{visibility:visible}.admin-row-actions{display:flex;gap:6px;align-items:center}.admin-row-actions button{white-space:nowrap}.menu-toggle{touch-action:manipulation}
 @media(max-width:900px){.admin-nav{display:none}.admin-nav.show{display:flex;position:absolute;top:70px;left:0;right:0;background:var(--surface);padding:20px;flex-direction:column;gap:16px;border-bottom:1px solid var(--line);box-shadow:var(--shadow);z-index:12}.site-header .menu-toggle{display:block;flex:0 0 40px}.site-header .brand{min-width:0}.site-header .header-actions{margin-left:auto}}
+
+/* Tema oscuro reforzado para todas las páginas */
+html[data-theme="dark"],html[data-theme="dark"] body,body.dark{background:#171716!important;color:#f7f0e8!important;color-scheme:dark}
+html[data-theme="dark"] .site-header,html[data-theme="dark"] .product-card,html[data-theme="dark"] .reservation-form,html[data-theme="dark"] .admin-card,html[data-theme="dark"] .cart-drawer,html[data-theme="dark"] footer{background:#232321!important;color:#f7f0e8!important;border-color:#393530!important}
+html[data-theme="dark"] .section-wrap,html[data-theme="dark"] .menu-section,html[data-theme="dark"] main{color:#f7f0e8}
+html[data-theme="dark"] .product-info p,html[data-theme="dark"] .section-heading p,html[data-theme="dark"] .about-section p,html[data-theme="dark"] .contact-section p{color:#b5a99b!important}
+html[data-theme="dark"] input,html[data-theme="dark"] textarea,html[data-theme="dark"] select{background:#171716!important;color:#f7f0e8!important;border-color:#51483f!important}
+html[data-theme="dark"] .icon-button{background:#38271f!important;color:#fff!important}
