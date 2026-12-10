@@ -1,0 +1,226 @@
+require("dotenv").config();
+const path = require("node:path");
+const express = require("express");
+const helmet = require("helmet");
+const cors = require("cors");
+const rateLimit = require("express-rate-limit");
+const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
+const { Pool } = require("pg");
+const { z } = require("zod");
+
+const app = express();
+const port = Number(process.env.PORT || 8080);
+const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  ssl: process.env.NODE_ENV === "production" ? { rejectUnauthorized: false } : undefined,
+  max: 10,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 10000
+});
+const allowedOrigins = (process.env.CORS_ORIGIN || "").split(",").map(x => x.trim()).filter(Boolean);
+app.disable("x-powered-by");
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors({ origin(origin, cb) {
+  if (!origin || !allowedOrigins.length || allowedOrigins.includes(origin)) return cb(null, true);
+  return cb(new Error("Origen no permitido por CORS"));
+}, credentials: true }));
+app.use(express.json({ limit: "1mb" }));
+app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false }));
+
+const asyncRoute = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
+const idSchema = z.coerce.number().int().positive();
+const emailSchema = z.string().email().max(254);
+const orderStatus = z.enum(["pendiente","confirmado","preparando","en_camino","entregado","cancelado"]);
+function signToken(admin) {
+  if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET debe tener al menos 32 caracteres");
+  return jwt.sign({ sub: String(admin.id), role: admin.role, email: admin.email }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "8h" });
+}
+function auth(req,res,next) {
+  const header = req.get("authorization") || "";
+  const token = header.startsWith("Bearer ") ? header.slice(7) : req.cookies?.sabor_session;
+  if (!token) return res.status(401).json({ message: "Inicia sesión para continuar." });
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    if (decoded.role !== "admin" && decoded.role !== "superadmin") return res.status(403).json({ message: "Permiso insuficiente." });
+    req.admin = decoded; next();
+  } catch { return res.status(401).json({ message: "Sesión inválida o vencida." }); }
+}
+const adminLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 10, standardHeaders: true, legacyHeaders: false, message: { message: "Demasiados intentos. Intenta más tarde." } });
+const cleanImage = z.string().url().max(2048).refine(v => v.startsWith("https://"), "Las imágenes deben usar HTTPS");
+const productSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  category: z.string().trim().min(1).max(80),
+  description: z.string().max(3000).optional().default(""),
+  price: z.coerce.number().finite().nonnegative(),
+  image: cleanImage,
+  images: z.array(cleanImage).max(30).optional().default([]),
+  variants: z.array(z.object({ name:z.string().trim().min(1).max(100), price:z.coerce.number().nonnegative(), image:cleanImage.optional(), images:z.array(cleanImage).max(30).optional().default([]) })).max(100).optional().default([]),
+  tag: z.string().max(80).optional().default("")
+});
+const categorySchema = z.object({ name:z.string().trim().min(1).max(80), sortOrder:z.coerce.number().int().default(0) });
+const orderSchema = z.object({
+  customer:z.object({ name:z.string().trim().min(3).max(160), email:emailSchema, phone:z.string().trim().min(7).max(30) }),
+  delivery:z.object({ address:z.string().trim().min(5).max(300), city:z.string().trim().min(2).max(120), district:z.string().trim().min(2).max(120), reference:z.string().max(500).optional().default(""), latitude:z.coerce.number().min(-90).max(90), longitude:z.coerce.number().min(-180).max(180) }),
+  items:z.array(z.object({ productId:idSchema, variantName:z.string().max(100).optional().default("Normal"), quantity:z.coerce.number().int().min(1).max(50), imageUrl:cleanImage })).min(1).max(50),
+  currency:z.literal("DOP")
+});
+const randomCode = () => "SB-" + require("node:crypto").randomBytes(6).toString("hex").toUpperCase();
+const sha256 = value => require("node:crypto").createHash("sha256").update(value).digest("hex");
+
+app.get("/api/health", asyncRoute(async (_req,res) => {
+  await pool.query("SELECT 1");
+  res.json({ status:"ok", database:"connected", service:"sabor-brasa-api" });
+}));
+app.post("/api/admin/login", adminLimiter, asyncRoute(async (req,res) => {
+  const parsed = z.object({ email:emailSchema, password:z.string().min(1).max(200) }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ message:"Credenciales inválidas." });
+  const { rows } = await pool.query("SELECT id,email,password_hash,role,active FROM admin_users WHERE lower(email)=lower($1)", [parsed.data.email]);
+  const user=rows[0];
+  if (!user || !user.active || !(await bcrypt.compare(parsed.data.password,user.password_hash))) return res.status(401).json({ message:"Correo o contraseña incorrectos." });
+  res.json({ token:signToken(user), user:{ id:user.id,email:user.email,role:user.role } });
+}));
+app.get("/api/admin/me", auth, (req,res) => res.json({ user:{ id:req.admin.sub,email:req.admin.email,role:req.admin.role } }));
+
+// Public catalog: only active products with a valid main image are returned.
+app.get("/api/products", asyncRoute(async (_req,res) => {
+  const { rows }=await pool.query(`SELECT p.id,p.name,p.description,p.price,p.main_image AS image,p.category_id,c.name AS category,p.active,
+    COALESCE((SELECT json_agg(json_build_object('id',v.id,'name',v.name,'price',v.price,'images',
+      COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.variant_id=v.id), '[]'::json))) FROM product_variants v WHERE v.product_id=p.id AND v.active),'[]'::json) AS variants,
+    COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.product_id=p.id AND i.variant_id IS NULL),'[]'::json) AS images
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.active=true AND p.main_image LIKE 'https://%' ORDER BY p.id DESC`);
+  res.json({ products:rows });
+}));
+app.get("/api/categories", asyncRoute(async (_req,res) => {
+  const { rows }=await pool.query("SELECT id,name,sort_order AS \"sortOrder\" FROM categories WHERE active=true ORDER BY sort_order,name");
+  res.json({ categories:rows });
+}));
+app.get("/api/products/:id/reviews", asyncRoute(async (req,res) => {
+  const id=idSchema.parse(req.params.id);
+  const { rows }=await pool.query("SELECT rating,comment,created_at AS \"createdAt\" FROM reviews WHERE product_id=$1 AND status='publicada' ORDER BY created_at DESC LIMIT 100",[id]);
+  const avg=rows.length?rows.reduce((s,r)=>s+Number(r.rating),0)/rows.length:0;
+  res.json({ reviews:rows,average:Number(avg.toFixed(2)),count:rows.length });
+}));
+
+// Admin-only catalog management.
+app.get("/api/admin/products", auth, asyncRoute(async (_req,res) => {
+  const { rows }=await pool.query("SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC");
+  res.json({ products:rows });
+}));
+app.post("/api/admin/products", auth, asyncRoute(async (req,res) => {
+  const p=productSchema.parse(req.body);
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const cat=await client.query("INSERT INTO categories(name) VALUES($1) ON CONFLICT(name) DO UPDATE SET active=true RETURNING id",[p.category]);
+    const created=await client.query("INSERT INTO products(category_id,name,description,price,main_image) VALUES($1,$2,$3,$4,$5) RETURNING *",[cat.rows[0].id,p.name,p.description,p.price,p.image]);
+    for(const [i,url] of [...new Set([p.image,...p.images])].entries()) await client.query("INSERT INTO product_images(product_id,image_url,position,is_primary) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[created.rows[0].id,url,i,i===0]);
+    for(const v of p.variants) {
+      const vr=await client.query("INSERT INTO product_variants(product_id,name,price) VALUES($1,$2,$3) RETURNING id",[created.rows[0].id,v.name,v.price]);
+      for(const [i,url] of [...new Set([v.image,...v.images].filter(Boolean))].entries()) await client.query("INSERT INTO product_images(product_id,variant_id,image_url,position,is_primary) VALUES($1,$2,$3,$4,$5)",[created.rows[0].id,vr.rows[0].id,url,i,i===0]);
+    }
+    await client.query("COMMIT"); res.status(201).json({ product:created.rows[0] });
+  } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
+}));
+app.patch("/api/admin/products/:id", auth, asyncRoute(async (req,res) => {
+  const id=idSchema.parse(req.params.id), p=productSchema.partial().parse(req.body);
+  const old=await pool.query("SELECT * FROM products WHERE id=$1",[id]); if(!old.rowCount)return res.status(404).json({message:"Producto no encontrado."});
+  const next={name:p.name??old.rows[0].name,description:p.description??old.rows[0].description,price:p.price??old.rows[0].price,image:p.image??old.rows[0].main_image};
+  await pool.query("UPDATE products SET name=$1,description=$2,price=$3,main_image=$4,updated_at=now() WHERE id=$5",[next.name,next.description,next.price,next.image,id]);
+  res.json({ product:{id,...next} });
+}));
+app.delete("/api/admin/products/:id", auth, asyncRoute(async (req,res) => { const id=idSchema.parse(req.params.id); const r=await pool.query("UPDATE products SET active=false,updated_at=now() WHERE id=$1",[id]); if(!r.rowCount)return res.status(404).json({message:"Producto no encontrado."});res.status(204).end(); }));
+app.get("/api/admin/categories", auth, asyncRoute(async (_req,res)=>{const {rows}=await pool.query("SELECT * FROM categories ORDER BY sort_order,name");res.json({categories:rows});}));
+app.post("/api/admin/categories", auth, asyncRoute(async(req,res)=>{const c=categorySchema.parse(req.body);const {rows}=await pool.query("INSERT INTO categories(name,sort_order) VALUES($1,$2) RETURNING *",[c.name,c.sortOrder]);res.status(201).json({category:rows[0]});}));
+app.patch("/api/admin/categories/:id", auth, asyncRoute(async(req,res)=>{const id=idSchema.parse(req.params.id),c=categorySchema.partial().parse(req.body);const {rows}=await pool.query("UPDATE categories SET name=COALESCE($1,name),sort_order=COALESCE($2,sort_order) WHERE id=$3 RETURNING *",[c.name??null,c.sortOrder??null,id]);if(!rows.length)return res.status(404).json({message:"Categoría no encontrada."});res.json({category:rows[0]});}));
+app.delete("/api/admin/categories/:id", auth, asyncRoute(async(req,res)=>{const id=idSchema.parse(req.params.id);const {rows}=await pool.query("UPDATE categories SET active=false WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM products WHERE category_id=$1 AND active=true) RETURNING id",[id]);if(!rows.length)return res.status(409).json({message:"Categoría inexistente o todavía tiene productos activos."});res.status(204).end();}));
+
+// Server recalculates prices and persists a snapshot; client-supplied prices/totals are ignored.
+app.post("/api/orders", asyncRoute(async(req,res)=>{
+  const input=orderSchema.parse(req.body), client=await pool.connect(), confirmationToken=require("node:crypto").randomBytes(32).toString("hex");
+  try {
+    await client.query("BEGIN");
+    const customer=await client.query("INSERT INTO customers(name,email,phone) VALUES($1,$2,$3) RETURNING id",[input.customer.name,input.customer.email,input.customer.phone]);
+    let total=0; const resolved=[];
+    for(const item of input.items) {
+      const pr=await client.query("SELECT p.id,p.name,p.price,p.main_image,v.id AS variant_id,v.name AS variant_name,v.price AS variant_price FROM products p LEFT JOIN product_variants v ON v.product_id=p.id AND v.active=true AND v.name=$2 WHERE p.id=$1 AND p.active=true",[item.productId,item.variantName]);
+      if(!pr.rowCount) throw Object.assign(new Error("Un producto del carrito ya no está disponible."),{status:409});
+      const p=pr.rows[0], price=Number(p.variant_id?p.variant_price:p.price);
+      const image=await client.query("SELECT image_url FROM product_images WHERE product_id=$1 AND ($2::bigint IS NULL OR variant_id=$2) ORDER BY is_primary DESC,position LIMIT 1",[p.id,p.variant_id]);
+      const selected=image.rows[0]?.image_url || p.main_image;
+      if(!selected || !selected.startsWith("https://")) throw Object.assign(new Error("Un producto no tiene imagen válida."),{status:409});
+      total+=price*item.quantity;
+      resolved.push({ ...item, product:p, price, image:selected });
+    }
+    const code=randomCode();
+    const ord=await client.query("INSERT INTO orders(customer_id,status,subtotal,total,currency,delivery_address,public_id,confirmation_token_hash) VALUES($1,'pendiente',$2,$2,'DOP',$3,$4,$5) RETURNING id,public_id,status,total,created_at",[customer.rows[0].id,total,JSON.stringify(input.delivery),code,sha256(confirmationToken)]);
+    const order=ord.rows[0];
+    for(const item of resolved) await client.query("INSERT INTO order_items(order_id,product_id,variant_id,product_name,variant_name,quantity,unit_price,selected_image_url) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",[order.id,item.product.id,item.product.variant_id,item.product.name,item.product.variant_name||item.variantName,item.quantity,item.price,item.image]);
+    await client.query("COMMIT");
+    res.status(201).json({ order:{ id:order.public_id,status:order.status,total:Number(order.total),createdAt:order.created_at,customer:input.customer,delivery:input.delivery,items:resolved.map(x=>({productId:x.product.id,name:x.product.name,variant:x.product.variant_name||x.variantName,quantity:x.quantity,unitPrice:x.price,imageUrl:x.image})) },confirmationToken });
+  } catch(e) { await client.query("ROLLBACK"); throw e; } finally { client.release(); }
+}));
+app.post("/api/orders/:id/customer-confirmation", asyncRoute(async(req,res)=>{
+  const token=z.string().min(32).max(200).parse(req.body.confirmationToken);
+  const result=await pool.query("UPDATE orders SET status='entregado',customer_confirmed_at=now(),updated_at=now() WHERE public_id=$1 AND confirmation_token_hash=$2 AND status<>'cancelado' RETURNING public_id,status,customer_confirmed_at",[req.params.id,sha256(token)]);
+  if(!result.rowCount)return res.status(404).json({message:"Pedido o token inválido."});
+  res.json({order:result.rows[0]});
+}));
+app.post("/api/reviews", asyncRoute(async(req,res)=>{
+  const data=z.object({orderId:z.string().min(5).max(40),confirmationToken:z.string().min(32).max(200),orderItemId:idSchema,rating:z.coerce.number().int().min(1).max(5),comment:z.string().trim().min(5).max(1000)}).parse(req.body);
+  const {rows}=await pool.query(`INSERT INTO reviews(order_id,order_item_id,product_id,customer_id,rating,comment,status)
+    SELECT o.id,oi.id,oi.product_id,o.customer_id,$4,$5,'pendiente'
+    FROM orders o JOIN order_items oi ON oi.order_id=o.id
+    WHERE o.public_id=$1 AND o.confirmation_token_hash=$2 AND o.status='entregado' AND oi.id=$3
+    ON CONFLICT(order_item_id) DO NOTHING RETURNING id,rating,comment,status,created_at`,[data.orderId,sha256(data.confirmationToken),data.orderItemId,data.rating,data.comment]);
+  if(!rows.length)return res.status(409).json({message:"No se pudo registrar: verifica que el pedido esté entregado y que esa línea no tenga reseña."});
+  res.status(201).json({review:rows[0]});
+}));
+app.get("/api/admin/orders", auth, asyncRoute(async(req,res)=>{
+  const status=req.query.status;
+  const {rows}=await pool.query(`SELECT o.public_id AS id,o.status,o.total,o.currency,o.delivery_address AS delivery,o.created_at AS "createdAt",
+    json_build_object('name',c.name,'email',c.email,'phone',c.phone) AS customer,
+    (SELECT json_agg(json_build_object('id',i.id,'productId',i.product_id,'name',i.product_name,'variant',i.variant_name,'quantity',i.quantity,'unitPrice',i.unit_price,'imageUrl',i.selected_image_url)) FROM order_items i WHERE i.order_id=o.id) AS items
+    FROM orders o JOIN customers c ON c.id=o.customer_id WHERE ($1::text IS NULL OR o.status=$1) ORDER BY o.created_at DESC LIMIT 500`,[status||null]);
+  res.json({orders:rows});
+}));
+app.patch("/api/admin/orders/:id/status", auth, asyncRoute(async(req,res)=>{
+  const status=orderStatus.parse(req.body.status);
+  const {rows}=await pool.query("UPDATE orders SET status=$1,updated_at=now() WHERE public_id=$2 RETURNING public_id AS id,status",[status,req.params.id]);
+  if(!rows.length)return res.status(404).json({message:"Pedido no encontrado."});res.json({order:rows[0]});
+}));
+app.get("/api/admin/reviews", auth, asyncRoute(async(_req,res)=>{
+  const {rows}=await pool.query("SELECT r.id,r.order_id,r.order_item_id,r.product_id,r.rating,r.comment,r.status,r.created_at,c.name AS customer_name FROM reviews r JOIN orders o ON o.id=r.order_id JOIN customers c ON c.id=o.customer_id ORDER BY r.created_at DESC LIMIT 500");
+  res.json({reviews:rows});
+}));
+app.patch("/api/admin/reviews/:id", auth, asyncRoute(async(req,res)=>{
+  const status=z.enum(["publicada","rechazada","pendiente"]).parse(req.body.status);
+  const {rows}=await pool.query("UPDATE reviews SET status=$1 WHERE id=$2 RETURNING id,status",[status,idSchema.parse(req.params.id)]);
+  if(!rows.length)return res.status(404).json({message:"Reseña no encontrada."});res.json({review:rows[0]});
+}));
+app.delete("/api/admin/reviews/:id", auth, asyncRoute(async(req,res)=>{const r=await pool.query("DELETE FROM reviews WHERE id=$1",[idSchema.parse(req.params.id)]);if(!r.rowCount)return res.status(404).json({message:"Reseña no encontrada."});res.status(204).end();}));
+app.get("/api/admin/dashboard", auth, asyncRoute(async(_req,res)=>{
+  const {rows}=await pool.query(`SELECT (SELECT count(*) FROM orders) AS orders,(SELECT count(*) FROM orders WHERE status NOT IN ('entregado','cancelado')) AS pending_orders,(SELECT count(*) FROM reviews) AS reviews,(SELECT COALESCE(avg(rating),0) FROM reviews WHERE status='publicada') AS average_rating`);
+  res.json({dashboard:rows[0]});
+}));
+app.get("/api/admin/settings", auth, asyncRoute(async(_req,res)=>{const {rows}=await pool.query("SELECT key,value FROM restaurant_settings");res.json({settings:Object.fromEntries(rows.map(x=>[x.key,x.value]))});}));
+app.patch("/api/admin/settings", auth, asyncRoute(async(req,res)=>{
+  const settings=z.record(z.any()).parse(req.body);
+  for(const [key,value] of Object.entries(settings)) await pool.query("INSERT INTO restaurant_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()",[key,JSON.stringify(value)]);
+  res.json({ok:true});
+}));
+app.post("/api/checkout", asyncRoute(async(_req,res)=> {
+  // No se simula una sesión de pago: activar solo después de integrar las credenciales y webhook oficial.
+  if(!process.env.DODO_API_KEY || !process.env.DODO_WEBHOOK_SECRET || !process.env.DODO_PRODUCT_ID)
+    return res.status(503).json({message:"Dodo Payments no está configurado. El pedido no fue cobrado."});
+  return res.status(503).json({message:"Falta completar la integración oficial de creación de pagos y verificación de webhook para esta cuenta de Dodo."});
+}));
+
+// Serve the existing static storefront from the repository root.
+app.use(express.static(path.resolve(__dirname, ".."), { extensions:["html"] }));
+app.use((err,req,res,_next)=>{
+  const status=err.status || (err.name==="ZodError"?400:500);
+  if(status>=500) console.error(err);
+  res.status(status).json({message:status===500?"Error interno del servidor.":err.message, ...(err.name==="ZodError"?{issues:err.issues}: {})});
+});
+app.listen(port,()=>console.log(`Sabor & Brasa API escuchando en puerto ${port}`));
