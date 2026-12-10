@@ -104,7 +104,13 @@ app.get("/api/products/:id/reviews", asyncRoute(async (req,res) => {
 
 // Admin-only catalog management.
 app.get("/api/admin/products", auth, asyncRoute(async (_req,res) => {
-  const { rows }=await pool.query("SELECT p.*,c.name AS category FROM products p LEFT JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC");
+  const { rows }=await pool.query(`SELECT p.id,p.name,p.description,p.price,p.main_image AS image,p.active,c.name AS category,
+    COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.product_id=p.id AND i.variant_id IS NULL),'[]'::json) AS images,
+    COALESCE((SELECT json_agg(json_build_object('id',v.id,'name',v.name,'price',v.price,'image',(
+      SELECT i.image_url FROM product_images i WHERE i.variant_id=v.id ORDER BY i.is_primary DESC,i.position LIMIT 1),
+      'images',COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.variant_id=v.id),'[]'::json)))
+      FROM product_variants v WHERE v.product_id=p.id AND v.active),'[]'::json) AS variants
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC`);
   res.json({ products:rows });
 }));
 app.post("/api/admin/products", auth, asyncRoute(async (req,res) => {
@@ -263,7 +269,7 @@ app.post("/api/webhooks/dodo",asyncRoute(async(req,res)=>{
   if(!id||!timestamp||!signature||!process.env.DODO_WEBHOOK_SECRET||!req.rawBody)return res.status(400).json({message:"Webhook incompleto."});
   const age=Math.abs(Date.now()/1000-Number(timestamp));if(!Number.isFinite(age)||age>300)return res.status(401).json({message:"Webhook expirado."});
   const signed=id+"."+timestamp+"."+req.rawBody.toString("utf8");
-  const expected=require("node:crypto").createHmac("sha256",process.env.DODO_WEBHOOK_SECRET).update(signed).digest("base64");
+  const encodedSecret=process.env.DODO_WEBHOOK_SECRET.replace(/^whsec_/,"");\n  const secretBytes=Buffer.from(encodedSecret,"base64");\n  const expected=require("node:crypto").createHmac("sha256",secretBytes).update(signed).digest("base64");
   const valid=signature.split(" ").some(part=>{const value=part.split(",").pop();try{return require("node:crypto").timingSafeEqual(Buffer.from(value),Buffer.from(expected));}catch{return false;}});
   if(!valid)return res.status(401).json({message:"Firma de webhook inválida."});
   const event=req.body||{},type=event.type||event.event_type||"",data=event.data||event;
