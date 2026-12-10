@@ -34,7 +34,7 @@
     const hit=results[0]; setPoint(hit.lat,hit.lon,17,"Resultado del mapa: "+hit.display_name+". Verifica que sea el lugar correcto.");
   };
   $("#checkoutButton")?.addEventListener("click",()=>{
-    if(!window.cart?.length && !document.querySelector("#cartCount")?.textContent.trim()) return;
+    if(!(window.getCart?.()||[]).length){alert("Agrega productos antes de continuar.");return;}
     section.hidden=false; initMap(); setTimeout(()=>map?.invalidateSize(),200);
     section.scrollIntoView({behavior:"smooth",block:"nearest"});
   });
@@ -66,7 +66,7 @@
     if(!form.reportValidity()) return null;
     if(!selectedPoint) {status("Selecciona el punto de entrega en el mapa.");return null;}
     const data=Object.fromEntries(new FormData(form));
-    const lines=(window.cart||[]).map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
+    const lines=(window.getCart?.()||[]).map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
     const total=(window.cart||[]).reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
     return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:(window.cart||[]).map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price)})),currency:"DOP",total,lines};
   }
