@@ -1,47 +1,63 @@
-# Puesta en marcha del backend — Sabor & Brasa
+# Instalación y configuración del backend — Sabor & Brasa
 
 ## Requisitos
 - Node.js 20 o superior.
-- Una base PostgreSQL accesible desde el servidor.
-- HTTPS en producción.
+- PostgreSQL 14 o superior, accesible desde el servidor.
+- HTTPS en el dominio de producción.
 
-## 1. Preparar la base de datos
-Ejecuta en orden `database/schema.sql`, `database/backend-migration.sql` y `database/payments-migration.sql` sobre la misma base.
+## 1. Configurar el entorno
+Copia `.env.example` a `.env` y completa:
+- `DATABASE_URL`: conexión privada a PostgreSQL.
+- `JWT_SECRET`: secreto aleatorio de al menos 32 caracteres.
+- `CORS_ORIGIN`: dominio exacto del sitio, sin rutas.
+- `ADMIN_EMAIL` y `ADMIN_PASSWORD`: cuenta inicial; contraseña de al menos 14 caracteres.
+- Variables Dodo solo cuando la cuenta y el producto estén listos para pruebas.
 
-## 2. Configurar variables
-Copia `.env.example` a `.env` y completa `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Usa una contraseña administrativa larga y un secreto JWT aleatorio de al menos 32 caracteres. No subas `.env` a Git.
+No publiques `.env`, no coloques secretos en JavaScript del navegador y no reutilices credenciales de demostración en producción. El archivo `.gitignore` ya excluye `.env`.
 
-## 3. Instalar y crear el administrador
+## 2. Instalar dependencias y preparar PostgreSQL
 ```bash
 npm install
-node server/create-admin.js
+npm run db:migrate
 ```
 
-## 4. Arrancar
+El comando aplica, en orden, `database/schema.sql`, `database/backend-migration.sql` y `database/payments-migration.sql`. Registra las migraciones completadas en `app_migrations`, evita repetirlas y revierte la migración actual si ocurre un error. Se puede volver a ejecutar para comprobar el estado.
+
+## 3. Crear el administrador
 ```bash
-npm start
+npm run admin:create
 ```
-El servicio escucha en `PORT` (8080 por defecto). Comprueba `GET /api/health`; debe responder `status: ok` y `database: connected`.
 
-## Rutas implementadas
-- `POST /api/admin/login`: entrega token JWT.
-- `GET /api/admin/me`: valida sesión administrativa.
-- `GET /api/products` y `GET /api/categories`: catálogo público.
-- `GET|POST /api/admin/products`, `PATCH|DELETE /api/admin/products/:id`.
-- `GET|POST|PATCH|DELETE /api/admin/categories`.
-- `POST /api/orders`: crea pedidos, verifica productos y recalcula precios desde PostgreSQL.
-- `POST /api/orders/:id/customer-confirmation`: confirma recepción con token.
-- `POST /api/reviews`: registra una reseña por línea comprada, solo con pedido entregado.
-- `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/status`.
-- `GET /api/admin/reviews`, `PATCH|DELETE /api/admin/reviews/:id`.
-- `GET /api/admin/dashboard` y `GET|PATCH /api/admin/settings`.
+El comando crea o actualiza el administrador indicado en `.env`. Protege esa contraseña y cambia cualquier clave inicial antes de publicar.
 
-Las rutas `/api/admin/*` requieren `Authorization: Bearer <JWT>` obtenido al iniciar sesión. No coloques credenciales de base de datos ni secretos en archivos JavaScript del navegador.
+## 4. Iniciar y comprobar
+```bash
+npm run check
+npm start
+``
 
-## Importante: estado de integración
-- El backend está creado, pero la base de datos no está conectada hasta que configures `DATABASE_URL` y ejecutes los dos SQL.
-- El checkout de efectivo ya intenta registrar el pedido en `/api/orders`; para funcionar, los productos del carrito deben existir en PostgreSQL y tener sus imágenes HTTPS registradas.
-- La interfaz administrativa actual todavía contiene partes del flujo local en `localStorage`; falta migrarla completamente a las rutas autenticadas para que administrar productos, categorías, pedidos y reseñas sea multi-dispositivo.
-- El catálogo público todavía debe cargar desde `GET /api/products` en lugar de depender del catálogo local de demostración.
-- Dodo Payments permanece desactivado deliberadamente. `/api/checkout` no cobra ni simula pagos; falta integrar la creación real de pagos y validar el webhook con las credenciales de tu cuenta.
-- Las pruebas de extremo a extremo requieren una base de datos configurada y un entorno desplegado. No se declara producción lista antes de esas pruebas.
+El servidor escucha en `PORT` (8080 por defecto). Comprueba `GET /api/health`; la respuesta esperada incluye `status: ok` y `database: connected`.
+
+## Estado real de integración en el código
+- El backend Express usa PostgreSQL y contiene rutas de autenticación, catálogo, administración, pedidos, confirmación de recepción, reseñas y configuración.
+- El catálogo público de `app.js` solicita `GET /api/products` y `GET /api/categories`; conserva un catálogo local de demostración como respaldo si la API no responde. En producción hay que comprobar que el servidor y la base de datos estén disponibles para no mostrar datos de demostración.
+- `admin-api.js` autentica contra `/api/admin/login` y utiliza la API para productos, categorías, pedidos, reseñas y resumen. El token administrativo se conserva en `sessionStorage`.
+- `checkout.js` registra los pedidos en `POST /api/orders`. El carrito y una copia local del pedido todavía usan `localStorage`; la fuente persistente del pedido es PostgreSQL.
+- Las fotografías se guardan actualmente como URL HTTPS en PostgreSQL. Todavía no hay un servicio de carga/almacenamiento permanente de archivos integrado; falta seleccionar e integrar el proveedor de almacenamiento.
+- El código contiene `POST /api/checkout` y `POST /api/webhooks/dodo`. El checkout requiere `DODO_API_KEY`, `DODO_PRODUCT_ID`, `DODO_WEBHOOK_SECRET`, `DODO_DOP_TO_USD` y URLs correctas. La presencia del código no demuestra que la cuenta, producto, conversión, eventos y firma del webhook estén validados: falta probarlo con credenciales de prueba y después con autorización para producción.
+
+## Variables Dodo
+Consulta `.env.example`. Usa `DODO_ENVIRONMENT=test_mode` para pruebas. Define una tasa RD$ por US$ vigente en `DODO_DOP_TO_USD`; no uses una tasa inventada. Configura en el panel del proveedor el webhook HTTPS:
+`https://TU-DOMINIO/api/webhooks/dodo`.
+
+## Pruebas obligatorias antes de vender
+1. `npm run check` y `npm run db:migrate`.
+2. Inicio de sesión y operaciones CRUD del panel en otro dispositivo.
+3. Alta y edición de productos, variantes y galerías; confirmar que Productos y Carta muestran el mismo catálogo.
+4. Crear pedido en efectivo y comprobarlo en PostgreSQL y en el panel.
+5. Confirmar recepción y publicar una reseña válida.
+6. Pago de prueba Dodo: sesión, redirección, webhook válido, webhook inválido, pago aprobado y pago fallido.
+7. Verificar imágenes después de reiniciar y desplegar en otro entorno.
+8. Revisar móvil, escritorio, HTTPS, copias de seguridad y secretos.
+
+No declarar el producto listo para producción hasta superar estas pruebas. Para distribuirlo, entrega un paquete sin `.env`, contraseñas, claves ni datos personales; el comprador configura sus propias cuentas y servicios.
