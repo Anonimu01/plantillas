@@ -6,12 +6,19 @@ const seedProducts=[
 {id:5,name:"Pollo a la parrilla",category:"Platos fuertes",price:495,description:"Pollo jugoso acompañado de guarnición del día.",image:"https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=700&q=85",tag:""},
 {id:6,name:"Tacos especiales",category:"Platos fuertes",price:375,description:"Tres tacos con vegetales, proteína y salsa fresca.",image:"https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=700&q=85",tag:""},
 {id:7,name:"Limonada natural",category:"Bebidas",price:140,description:"Limón recién exprimido, hielo y un toque de menta.",image:"https://images.unsplash.com/photo-1513558161293-c9a7d1e5e36f?auto=format&fit=crop&w=700&q=85",tag:""},
-{id:8,name:"Cheesecake",category:"Postres",price:220,description:"Postre cremoso con base crujiente y fruta.",image:"https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=700&q=85",tag:""}
+{id:8,name:"Cheesecake",category:"Postres",price:220,description:"Postre cremoso con base crujiente y fruta.",image:"https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=700&q=85",tag:""},
+{id:9,name:"Alitas BBQ",category:"Entradas",price:390,description:"Alitas doradas bañadas en salsa BBQ.",image:"https://images.unsplash.com/photo-1527477396000-e27163b481c2?w=700&q=85",tag:"Nuevo"},
+{id:10,name:"Papas fritas",category:"Entradas",price:180,description:"Papas crujientes con salsa de la casa.",image:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85",tag:""},
+{id:11,name:"Sándwich de pollo",category:"Sándwiches",price:310,description:"Pan tostado, pollo sazonado y vegetales frescos.",image:"https://images.unsplash.com/photo-1528735602780-2552fd46c7af?w=700&q=85",tag:"Nuevo"},
+{id:12,name:"Nachos cargados",category:"Entradas",price:340,description:"Nachos con queso, vegetales y salsa especial.",image:"https://images.unsplash.com/photo-1513456852971-30c0b8199d4d?w=700&q=85",tag:""},
+{id:13,name:"Arroz especial",category:"Arroces",price:420,description:"Arroz salteado con vegetales y proteína.",image:"https://images.unsplash.com/photo-1512058564366-18510be2db19?w=700&q=85",tag:"Nuevo"},
+{id:14,name:"Batida de fresa",category:"Bebidas",price:190,description:"Batida cremosa de fresa preparada al momento.",image:"https://images.unsplash.com/photo-1505252585461-04db1eb84625?w=700&q=85",tag:""},
+{id:15,name:"Flan casero",category:"Postres",price:160,description:"Flan suave con caramelo.",image:"https://images.unsplash.com/photo-1551024506-0ccd828d307d?w=700&q=85",tag:""}
 ];
 const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fallback}catch{return fallback}};
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch(error){console.warn("No se pudo guardar en este navegador:",error)}};
 let products=read("sabor_products",seedProducts),ads=read("sabor_ads",[{title:"¡Un antojo merece premio!",text:"Pregunta por nuestro combo especial de la semana.",button:"Ver promociones"}]),cart=[];
-if(!Array.isArray(products)||products.length===0){products=[...seedProducts];write("sabor_products",products)}
+if(!Array.isArray(products)||products.length===0){products=[...seedProducts];write("sabor_products",products)}else{const ids=new Set(products.map(p=>Number(p.id)));const missing=seedProducts.filter(p=>!ids.has(Number(p.id)));if(missing.length){products=[...products,...missing];write("sabor_products",products)}}
 // Corrige referencias de imágenes incompletas que ya estuvieran guardadas en el navegador.
 const repairProductImageUrl=url=>typeof url==="string"?url
   .replace("photo-1512621776951-a57141f2e","photo-1512621776951-a57141f2e3a0")
@@ -58,20 +65,48 @@ const galleryPhotos={
 };
 function photoUrl(id){return "https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=900&q=85"}
 function productImages(p){
-  const category=String(p.category||"");
-  const key=Object.keys(galleryPhotos).find(k=>category.toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
-  const defaults=galleryPhotos[key].filter(id=>!id.includes("placeholder")).map(photoUrl);
-  const supplied=[...(Array.isArray(p.images)?p.images:[]),p.image].filter(u=>typeof u==="string"&&/^https?:\/\//i.test(u));
-  const unique=[...new Set([...supplied,...defaults])];
-  return unique.slice(0,6);
+ const supplied=[p.image,...(Array.isArray(p.images)?p.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://"));
+ return [...new Set(supplied)].slice(0,7);
 }
-function fallbackImage(category=""){const key=Object.keys(galleryPhotos).find(k=>String(category).toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";return photoUrl(galleryPhotos[key][0])}
-function renderProducts(){const grid=document.getElementById("productGrid");if(!grid)return;const list=products.filter(p=>activeCategory==="Todos"||p.category===activeCategory);if(!list.length){grid.innerHTML='<p class="empty-cart">Todavía no hay productos disponibles en esta categoría.</p>';return}grid.innerHTML=list.map(p=>'<article class="product-card"><button class="product-open" type="button" data-detail="'+p.id+'"><div class="product-image"><img loading="lazy" src="'+escapeHtml(productImages(p)[0]||fallbackImage(p.category))+'" alt="'+escapeHtml(p.name)+'" onerror="this.onerror=null;this.src=\''+fallbackImage(p.category)+'\'"></div><div class="product-info"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description||"Preparado al momento.")+'</p><div class="product-bottom"><span class="price">'+money(p.price)+'</span><span>Ver opciones</span></div></div></button><button class="add-button quick-add" data-add="'+p.id+'">+</button></article>').join("");grid.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>addToCart(Number(b.dataset.add)));grid.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.detail)))}
-function openProductDetail(id){const p=products.find(x=>Number(x.id)===id);if(!p)return;const modal=document.getElementById("productDetail");if(!modal)return;const imgs=productImages(p),variants=Array.isArray(p.variants)?p.variants:[];let galleryPhoto=imgs[0]||fallbackImage(p.category),photo=galleryPhoto;modal.innerHTML='<div class="detail-backdrop" data-close></div><section class="detail-panel" role="dialog" aria-modal="true"><button class="detail-close" data-close aria-label="Cerrar">×</button><div><img class="detail-main-image" id="detailPhoto" src="'+escapeHtml(photo)+'" alt="'+escapeHtml(p.name)+'"><div class="detail-thumbs" aria-label="Galería de imágenes">'+imgs.map((u,i)=>'<button type="button" data-photo="'+i+'" class="'+(i===0?'active':'')+'" aria-label="Ver imagen '+(i+1)+'" aria-pressed="'+(i===0?'true':'false')+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="'+escapeHtml(p.name)+' - Foto '+(i+1)+'"></button>').join("")+'</div></div><div class="detail-copy"><span class="eyebrow">'+escapeHtml(p.category||"Producto")+'</span><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(p.description||"")+'</p><label>Variedad<select id="detailVariant"><option value="">Normal — '+money(p.price)+'</option>'+variants.map((v,i)=>'<option value="'+i+'">'+escapeHtml(v.name)+' — '+money(Number(v.price??p.price))+'</option>').join("")+'</select></label><label>Cantidad<input id="detailQty" type="number" min="1" value="1"></label><b class="price" id="detailPrice">'+money(p.price)+'</b><button class="btn btn-primary full" id="detailAdd">Agregar al carrito</button></div></section>';modal.hidden=false;modal.querySelectorAll("[data-close]").forEach(x=>x.onclick=()=>modal.hidden=true);modal.querySelectorAll("[data-photo]").forEach(x=>x.onclick=()=>{galleryPhoto=imgs[Number(x.dataset.photo)];photo=variants[Number(modal.querySelector("#detailVariant").value)]?.image||galleryPhoto;modal.querySelector("#detailPhoto").src=photo;modal.querySelectorAll("[data-photo]").forEach((b,i)=>{const active=i===Number(x.dataset.photo);b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))})});modal.querySelector("#detailVariant").onchange=e=>{const v=variants[Number(e.target.value)];photo=v?.image||galleryPhoto;modal.querySelector("#detailPhoto").src=photo;modal.querySelector("#detailPrice").textContent=money(Number(v?.price??p.price))};modal.querySelector("#detailAdd").onclick=()=>{const v=variants[Number(modal.querySelector("#detailVariant").value)],qty=Math.max(1,Math.floor(Number(modal.querySelector("#detailQty").value)||1));addToCart(id,qty,v||null,photo);modal.hidden=true;drawer(true)}}
+function variantImages(v){return [...new Set([v?.image,...(Array.isArray(v?.images)?v.images:[])].filter(u=>typeof u==="string"&&u.startsWith("https://")))].slice(0,7)}
+function fallbackImage(category=""){
+ const key=Object.keys(galleryPhotos).find(k=>String(category).toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
+ return photoUrl(galleryPhotos[key][1]||galleryPhotos[key][0]);
+}
+function renderProducts(){
+ const grid=document.getElementById("productGrid");if(!grid)return;
+ const list=products.filter(p=>activeCategory==="Todos"||p.category===activeCategory);
+ if(!list.length){grid.innerHTML='<p class="empty-cart">Todavía no hay productos disponibles en esta categoría.</p>';return}
+ grid.innerHTML=list.map(p=>'<article class="product-card"><button class="product-open" type="button" data-detail="'+p.id+'"><div class="product-image"><img loading="lazy" src="'+escapeHtml(productImages(p)[0]||fallbackImage(p.category))+'" alt="'+escapeHtml(p.name)+'"></div><div class="product-info"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description||"Preparado al momento.")+'</p><div class="product-bottom"><span class="price">'+money(p.price)+'</span><span>Ver opciones</span></div></div></button><button class="add-button quick-add" data-add="'+p.id+'">+</button></article>').join("");
+ grid.querySelectorAll(".product-image img").forEach(img=>img.onerror=()=>{img.onerror=null;img.src=fallbackImage(products.find(p=>p.name===img.alt)?.category)});
+ grid.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.add)));
+ grid.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.detail)));
+}
+function openProductDetail(id){
+ const p=products.find(x=>Number(x.id)===id);if(!p)return;
+ const modal=document.getElementById("productDetail");if(!modal)return;
+ const variants=Array.isArray(p.variants)?p.variants:[];let selected=-1,imgs=productImages(p);
+ const drawGallery=()=>{
+  const main=imgs[0]||fallbackImage(p.category);
+  modal.querySelector("#detailGallery").innerHTML='<img class="detail-main-image" id="detailPhoto" alt="'+escapeHtml(p.name)+'" src="'+escapeHtml(main)+'"><div class="detail-thumbs">'+imgs.slice(1,7).map((u,i)=>'<button type="button" data-photo="'+(i+1)+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="Foto '+(i+2)+'"></button>').join("")+'</div>';
+  const mainImg=modal.querySelector("#detailPhoto");mainImg.onerror=()=>{mainImg.onerror=null;mainImg.src=fallbackImage(p.category)};
+  modal.querySelectorAll("[data-photo]").forEach(b=>b.onclick=()=>{mainImg.src=imgs[Number(b.dataset.photo)];modal.querySelectorAll("[data-photo]").forEach(x=>x.classList.toggle("active",x===b))});
+ };
+ modal.innerHTML='<div class="detail-backdrop" data-close></div><section class="detail-panel" role="dialog" aria-modal="true"><button class="detail-close" data-close aria-label="Cerrar">×</button><div id="detailGallery"></div><div class="detail-copy"><span class="eyebrow">'+escapeHtml(p.category||"Producto")+'</span><h2>'+escapeHtml(p.name)+'</h2><p>'+escapeHtml(p.description||"")+'</p><label>Variedad<select id="detailVariant"><option value="">Normal — '+money(p.price)+'</option>'+variants.map((v,i)=>'<option value="'+i+'">'+escapeHtml(v.name)+' — '+money(Number(v.price??p.price))+'</option>').join("")+'</select></label><small id="variantGalleryStatus" class="detail-hint"></small><label>Cantidad<input id="detailQty" type="number" min="1" value="1"></label><b class="price" id="detailPrice">'+money(p.price)+'</b><button class="btn btn-primary full" id="detailAdd">Agregar al carrito</button></div></section>';
+ modal.hidden=false;modal.querySelectorAll("[data-close]").forEach(x=>x.onclick=()=>modal.hidden=true);
+ drawGallery();modal.querySelector("#variantGalleryStatus").textContent=imgs.length>=7?"6 fotos adicionales":"Galería pendiente: "+Math.max(0,imgs.length-1)+" fotos adicionales";
+ modal.querySelector("#detailVariant").onchange=e=>{
+  selected=e.target.value===""?-1:Number(e.target.value);const v=selected<0?null:variants[selected];
+  imgs=v?variantImages(v):productImages(p);drawGallery();
+  modal.querySelector("#variantGalleryStatus").textContent=imgs.length>=7?"Esta variedad tiene 6 fotos adicionales":"Esta variedad tiene "+Math.max(0,imgs.length-1)+" fotos adicionales; completa las imágenes en el panel";
+  modal.querySelector("#detailPrice").textContent=money(Number(v?.price??p.price));
+ };
+ modal.querySelector("#detailAdd").onclick=()=>{const v=selected<0?null:variants[selected],qty=Math.max(1,Math.floor(Number(modal.querySelector("#detailQty").value)||1));addToCart(id,qty,v,imgs[0]);modal.hidden=true;drawer(true)};
+}
 
 function adMarkup(){const a=ads[adIndex%Math.max(ads.length,1)]||{title:"Promociones especiales",text:"Descubre nuestras novedades.",button:"Ver menú"};return '<div class="ad-carousel"><div><span class="eyebrow" style="color:#ffd18a">PROMOCIÓN ESPECIAL</span><h3>'+escapeHtml(a.title)+'</h3><p>'+escapeHtml(a.text)+'</p></div><a class="btn" href="#contacto">'+escapeHtml(a.button||"Conocer más")+' →</a><div class="ad-dots">'+ads.map((_,i)=>'<i class="'+(i===adIndex?"active":"")+'"></i>').join("")+'</div></div>'}
 function escapeHtml(s=""){return String(s).replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;", "\'":"&#39;"}[c]))}
-function addToCart(id,qty=1,variant=null,image=null){const p=products.find(x=>x.id===id);if(!p)return;const name=variant?.name||"Normal",price=Number(variant?.price??p.price),selectedImage=variant?.image||image||productImages(p)[0]||fallbackImage(p.category),key=id+"::"+name;const line=cart.find(x=>x.key===key);if(line)line.qty+=qty;else cart.push({...p,key,variant:name,price,image:selectedImage,qty});renderCart()}
+function addToCart(id,qty=1,variant=null,image=null){const p=products.find(x=>x.id===id);if(!p)return;const name=variant?.name||"Normal",price=Number(variant?.price??p.price),selectedImage=image||variant?.image||productImages(p)[0]||fallbackImage(p.category),key=id+"::"+name;const line=cart.find(x=>x.key===key);if(line)line.qty+=qty;else cart.push({...p,key,variant:name,price,image:selectedImage,qty});renderCart()}
 function changeCartQty(key,delta){const x=cart.find(y=>y.key===key);if(!x)return;x.qty+=delta;if(x.qty<=0)cart=cart.filter(y=>y.key!==key);renderCart()}
 function renderCart(){const count=cart.reduce((s,x)=>s+x.qty,0),total=cart.reduce((s,x)=>s+x.price*x.qty,0),countEl=document.getElementById("cartCount"),totalEl=document.getElementById("cartTotal"),items=document.getElementById("cartItems");if(countEl)countEl.textContent=count;if(totalEl)totalEl.textContent=money(total);if(!items)return;items.innerHTML=cart.length?cart.map(x=>'<div class="cart-line"><img class="cart-thumb" src="'+escapeHtml(x.image||fallbackImage(x.category))+'" alt="'+escapeHtml(x.name)+'"><div class="cart-line-info"><b>'+escapeHtml(x.name)+'</b><small>'+escapeHtml(x.variant)+' · '+money(x.price)+'</small><div class="qty-control"><button data-minus="'+escapeHtml(x.key)+'">−</button><b>'+x.qty+'</b><button data-plus="'+escapeHtml(x.key)+'">+</button><button class="remove-line" data-remove="'+escapeHtml(x.key)+'">Quitar</button></div></div><strong>'+money(x.qty*x.price)+'</strong></div>').join(""):'<p class="empty-cart">Tu carrito está vacío. ¡Agrega algo delicioso!</p>';items.querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>changeCartQty(b.dataset.minus,-1));items.querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>changeCartQty(b.dataset.plus,1));items.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart=cart.filter(x=>x.key!==b.dataset.remove);renderCart()})}
 
