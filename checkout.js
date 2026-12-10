@@ -67,9 +67,9 @@
     if(!selectedPoint) {status("Selecciona el punto de entrega en el mapa.");return null;}
     const data=Object.fromEntries(new FormData(form));
     const cartItems=window.getCart?.()||[];
-    const lines=cartItems.map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
+    const lines=cartItems.map(x=>{const image=typeof x.image==="string"&&/^https?:\/\//i.test(x.image)?x.image:"Imagen no disponible como enlace público";return x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")+"\nFoto: "+image;}).join("\n\n");
     const total=cartItems.reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
-    return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:cartItems.map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price)})),currency:"DOP",total,lines};
+    return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:cartItems.map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price),imageUrl:(typeof x.image==="string"&&/^https?:\/\//i.test(x.image))?x.image:null})),currency:"DOP",total,lines};
   }
   /* Pago en efectivo: después de validar la dirección, prepara el pedido en WhatsApp. */
   $("#whatsappCheckout")?.addEventListener("click",async()=>{
@@ -82,7 +82,7 @@
   $("#dodoCheckout")?.addEventListener("click",async()=>{
     const order=await getOrder(); if(!order)return;
     try{
-      const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer:order.customer,delivery:order.delivery,items:order.items,currency:order.currency})});
+      const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer:order.customer,delivery:order.delivery,items:order.items,currency:order.currency,total:order.total})});
       const result=await response.json();
       if(!response.ok||!result.checkoutUrl) throw new Error(result.message||"La pasarela aún no está configurada en el servidor.");
       window.location.assign(result.checkoutUrl);
