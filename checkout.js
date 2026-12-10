@@ -106,7 +106,7 @@
     const order=await getOrder(); if(!order)return;
     try{
       persistOrder(order);
-      const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer:order.customer,delivery:order.delivery,items:order.items,currency:order.currency,total:order.total})});
+      const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:order.id,confirmationToken:order.confirmationToken,customer:order.customer,delivery:order.delivery,items:order.items,currency:order.currency,total:order.total})});
       const result=await response.json();
       if(!response.ok||!result.checkoutUrl) throw new Error(result.message||"La pasarela aún no está configurada en el servidor.");
       window.location.assign(result.checkoutUrl);
