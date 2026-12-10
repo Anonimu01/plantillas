@@ -12,6 +12,19 @@ const read=(key,fallback)=>{try{return JSON.parse(localStorage.getItem(key))??fa
 const write=(key,value)=>{try{localStorage.setItem(key,JSON.stringify(value))}catch(error){console.warn("No se pudo guardar en este navegador:",error)}};
 let products=read("sabor_products",seedProducts),ads=read("sabor_ads",[{title:"¡Un antojo merece premio!",text:"Pregunta por nuestro combo especial de la semana.",button:"Ver promociones"}]),cart=[];
 if(!Array.isArray(products)||products.length===0){products=[...seedProducts];write("sabor_products",products)}
+
+const extraCatalog=[
+{id:9,name:"Pizza de pepperoni",category:"Pizzas",price:595,description:"Pizza artesanal con pepperoni, mozzarella y salsa de tomate.",image:"https://images.unsplash.com/photo-1513104890138-7c749659a591?w=700&q=85"},
+{id:10,name:"Pizza vegetariana",category:"Pizzas",price:575,description:"Pizza con pimientos, champiñones, aceitunas y vegetales frescos.",image:"https://images.unsplash.com/photo-1571407970349-bc81e7e96d47?w=700&q=85"},
+{id:11,name:"Limonada de fresa",category:"Bebidas",price:165,description:"Limonada natural con fresas y hielo.",image:"https://images.unsplash.com/photo-1517701604599-bb29b565090c?w=700&q=85"},
+{id:12,name:"Limonada de coco",category:"Bebidas",price:180,description:"Bebida refrescante de limón y coco.",image:"https://images.unsplash.com/photo-1544145945-f90425340c7e?w=700&q=85"},
+{id:13,name:"Ensalada César",category:"Ensaladas",price:360,description:"Lechuga fresca, parmesano, crutones y aderezo César.",image:"https://images.unsplash.com/photo-1540420773420-3366772f4999?w=700&q=85"},
+{id:14,name:"Ensalada mediterránea",category:"Ensaladas",price:385,description:"Vegetales frescos, aceitunas, queso y vinagreta.",image:"https://images.unsplash.com/photo-1511690743698-d9d85f2fbf38?w=700&q=85"},
+{id:15,name:"Cheesecake de fresa",category:"Postres",price:245,description:"Cheesecake cremoso con cobertura de fresa.",image:"https://images.unsplash.com/photo-1578985545062-69928b1d9587?w=700&q=85"},
+{id:16,name:"Cheesecake de chocolate",category:"Postres",price:255,description:"Cheesecake suave con chocolate.",image:"https://images.unsplash.com/photo-1567171466295-4afa63d45416?w=700&q=85"}
+];
+if(Array.isArray(products)){const known=new Set(products.map(p=>Number(p.id)));const additions=extraCatalog.filter(p=>!known.has(p.id));if(additions.length){products=[...products,...additions];write("sabor_products",products)}}
+
 let categoriesSaved=read("sabor_categories",[]);
 let activeCategory="Todos",adIndex=0;
 const money=n=>"RD$"+Number(n).toLocaleString("es-DO");
@@ -37,7 +50,7 @@ const galleryPhotos={
     "photo-1568901346375-23c9450c58cd","photo-1550547660-d9450f859349","photo-1553979459-d2229ba7433a","photo-1568901346375-23c9450c58cd","photo-1553979459-d2229ba7433a","photo-1561758033-d89a9ad46330"
   ],
   "Pastas":[
-    "photo-1473093295043-cdd812d0e601","photo-1551183053-bf91a1d81141","photo-1473093295043-cdd812d0e601","photo-1555949258-eb67b1ef0 quad","photo-1473093295043-cdd812d0e601","photo-1551183053-bf91a1d81141"
+    "photo-1473093295043-cdd812d0e601","photo-1551183053-bf91a1d81141","photo-1473093295043-cdd812d0e601","photo-1555949258-eb67b1ef0ce","photo-1473093295043-cdd812d0e601","photo-1551183053-bf91a1d81141"
   ],
   "Platos fuertes":[
     "photo-1532550907401-a500c9a57435","photo-1546069901-ba9599a7e63c","photo-1547592180-85f173990554","photo-1512621776951-a57141f2e3a0","photo-1544025162-d76694265947","photo-1504674900247-0877df9cc836"
