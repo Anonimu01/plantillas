@@ -13,7 +13,15 @@ document.getElementById("confirmReceived").onclick=async()=>{
  try{
   const response=await fetch("/api/orders/"+encodeURIComponent(id)+"/customer-confirmation",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({confirmationToken:token})});
   const result=await response.json();if(!response.ok)throw new Error(result.message||"No se pudo verificar el pedido.");
-  root.innerHTML="<p class='notice'>La recepción del pedido <b>"+esc(id)+"</b> quedó confirmada en el servidor.</p><p>Para calificar los productos, abre el enlace de reseña que te proporcione el restaurante. La API exige el identificador de cada línea comprada.</p>";
+  renderReviews(result.order.items||[]);
+  function renderReviews(items){
+   root.innerHTML="<p class='notice'>La recepción del pedido <b>"+esc(id)+"</b> quedó confirmada en el servidor. Puedes calificar los productos recibidos.</p>"+items.map((item,index)=>"<form class='review-item' data-item='"+index+"'><h3>"+esc(item.name)+" · "+esc(item.variant||"Normal")+"</h3><label>Calificación<select name='rating' required><option value=''>Selecciona estrellas</option><option value='5'>5 — Excelente</option><option value='4'>4 — Muy bueno</option><option value='3'>3 — Bueno</option><option value='2'>2 — Regular</option><option value='1'>1 — Malo</option></select></label><label>Comentario<textarea name='comment' required minlength='5' maxlength='1000' rows='3'></textarea></label><button class='btn btn-primary'>Enviar reseña</button></form>").join("");
+   root.querySelectorAll("form[data-item]").forEach(form=>form.addEventListener("submit",async event=>{
+    event.preventDefault();const item=items[Number(form.dataset.item)],data=new FormData(form),button=form.querySelector("button");button.disabled=true;
+    try{const response=await fetch("/api/reviews",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:id,confirmationToken:token,orderItemId:item.orderItemId,rating:Number(data.get("rating")),comment:String(data.get("comment")).trim()})});const saved=await response.json();if(!response.ok)throw new Error(saved.message||"No se pudo enviar la reseña.");form.innerHTML="<p class='notice'>Reseña recibida y pendiente de moderación.</p>";}
+    catch(error){button.disabled=false;alert(error.message);}
+   }));
+  }
  }catch(error){root.textContent=error.message+" Si el enlace ya fue usado o el servidor no está conectado, contacta al restaurante."}
 };
 })();
