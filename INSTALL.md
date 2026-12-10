@@ -32,7 +32,15 @@ docker compose up -d --build
 
 La aplicación espera a que PostgreSQL esté saludable, aplica las migraciones pendientes y luego inicia Express. La base de datos persiste en el volumen Docker `sabor_brasa_db`.
 
-6. Comprueba el estado:
+6. Crea el administrador inicial (usa el correo y contraseña generados/configurados en `.env`):
+
+```bash
+docker compose exec app npm run admin:create
+```
+
+Este comando es explícito y no se ejecuta en cada reinicio, para evitar restablecer accidentalmente la contraseña administrativa.
+
+7. Comprueba el estado:
 
 ```bash
 docker compose ps
