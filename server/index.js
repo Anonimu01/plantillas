@@ -269,7 +269,9 @@ app.post("/api/webhooks/dodo",asyncRoute(async(req,res)=>{
   if(!id||!timestamp||!signature||!process.env.DODO_WEBHOOK_SECRET||!req.rawBody)return res.status(400).json({message:"Webhook incompleto."});
   const age=Math.abs(Date.now()/1000-Number(timestamp));if(!Number.isFinite(age)||age>300)return res.status(401).json({message:"Webhook expirado."});
   const signed=id+"."+timestamp+"."+req.rawBody.toString("utf8");
-  const encodedSecret=process.env.DODO_WEBHOOK_SECRET.replace(/^whsec_/,"");\n  const secretBytes=Buffer.from(encodedSecret,"base64");\n  const expected=require("node:crypto").createHmac("sha256",secretBytes).update(signed).digest("base64");
+  const encodedSecret=process.env.DODO_WEBHOOK_SECRET.replace(/^whsec_/,"");
+  const secretBytes=Buffer.from(encodedSecret,"base64");
+  const expected=require("node:crypto").createHmac("sha256",secretBytes).update(signed).digest("base64");
   const valid=signature.split(" ").some(part=>{const value=part.split(",").pop();try{return require("node:crypto").timingSafeEqual(Buffer.from(value),Buffer.from(expected));}catch{return false;}});
   if(!valid)return res.status(401).json({message:"Firma de webhook inválida."});
   const event=req.body||{},type=event.type||event.event_type||"",data=event.data||event;
