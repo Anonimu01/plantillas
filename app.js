@@ -148,10 +148,10 @@ function fallbackImage(category=""){
 }
 function renderProducts(){
  const grid=document.getElementById("productGrid");if(!grid)return;
- const list=products.filter(p=>activeCategory==="Todos"||p.category===activeCategory);
+ const list=products.filter(p=>productImages(p).length>0&&(activeCategory==="Todos"||p.category===activeCategory));
  if(!list.length){grid.innerHTML='<p class="empty-cart">Todavía no hay productos disponibles en esta categoría.</p>';return}
  grid.innerHTML=list.map(p=>'<article class="product-card"><button class="product-open" type="button" data-detail="'+p.id+'"><div class="product-image"><img loading="lazy" src="'+escapeHtml(productImages(p)[0]||fallbackImage(p.category))+'" alt="'+escapeHtml(p.name)+'"></div><div class="product-info"><h3>'+escapeHtml(p.name)+'</h3><p>'+escapeHtml(p.description||"Preparado al momento.")+'</p><div class="product-bottom"><span class="price">'+money(p.price)+'</span><span>Ver opciones</span></div></div></button><button class="add-button quick-add" data-add="'+p.id+'">+</button></article>').join("");
- grid.querySelectorAll(".product-image img").forEach(img=>img.onerror=()=>{img.onerror=null;img.src=fallbackImage(products.find(p=>p.name===img.alt)?.category)});
+ grid.querySelectorAll(".product-image img").forEach(img=>img.onerror=()=>{img.onerror=null;img.closest(".product-card")?.remove();if(!grid.querySelector(".product-card"))grid.innerHTML="<p class=\"empty-cart\">No hay productos con fotografía principal disponible en esta categoría.</p>"});
  grid.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.add)));
  grid.querySelectorAll("[data-detail]").forEach(b=>b.onclick=()=>openProductDetail(Number(b.dataset.detail)));
 }
@@ -164,7 +164,7 @@ function openProductDetail(id){
   if(!imgs.length){gallery.innerHTML='<p class="detail-hint">Este producto todavía no tiene fotografías cargadas.</p>';return}
   gallery.innerHTML='<img class="detail-main-image" id="detailPhoto" alt="'+escapeHtml(p.name)+'" src="'+escapeHtml(imgs[0])+'"><div class="detail-thumbs">'+imgs.slice(1).map((u,i)=>'<button type="button" data-photo="'+(i+1)+'" aria-label="Ver foto '+(i+2)+'"><img loading="lazy" src="'+escapeHtml(u)+'" alt="Foto '+(i+2)+'"></button>').join("")+'</div>';
   const mainImg=modal.querySelector("#detailPhoto");
-  mainImg.onerror=()=>{mainImg.onerror=null;mainImg.src=fallbackImage(p.category);mainImg.alt="Fotografía de "+p.name};
+  mainImg.onerror=()=>{mainImg.onerror=null;gallery.innerHTML="<p class=\"detail-hint\">La fotografía principal de esta variedad no está disponible.</p>"};
   modal.querySelectorAll(".detail-thumbs img").forEach((thumb,i)=>{thumb.onerror=()=>{thumb.onerror=null;thumb.closest("button").hidden=true}});
   modal.querySelectorAll("[data-photo]").forEach(b=>b.onclick=()=>{mainImg.src=imgs[Number(b.dataset.photo)];modal.querySelectorAll("[data-photo]").forEach(x=>x.classList.toggle("active",x===b))});
  };
