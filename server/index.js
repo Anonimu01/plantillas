@@ -146,8 +146,9 @@ app.post("/api/orders", asyncRoute(async(req,res)=>{
       const pr=await client.query("SELECT p.id,p.name,p.price,p.main_image,v.id AS variant_id,v.name AS variant_name,v.price AS variant_price FROM products p LEFT JOIN product_variants v ON v.product_id=p.id AND v.active=true AND v.name=$2 WHERE p.id=$1 AND p.active=true",[item.productId,item.variantName]);
       if(!pr.rowCount) throw Object.assign(new Error("Un producto del carrito ya no está disponible."),{status:409});
       const p=pr.rows[0], price=Number(p.variant_id?p.variant_price:p.price);
-      const image=await client.query("SELECT image_url FROM product_images WHERE product_id=$1 AND ($2::bigint IS NULL OR variant_id=$2) ORDER BY is_primary DESC,position LIMIT 1",[p.id,p.variant_id]);
-      const selected=image.rows[0]?.image_url || p.main_image;
+      const imageRows=await client.query("SELECT image_url FROM product_images WHERE product_id=$1 AND (variant_id IS NULL OR variant_id=$2) ORDER BY (variant_id=$2) DESC,is_primary DESC,position",[p.id,p.variant_id]);
+      const allowedImages=[...new Set([p.main_image,...imageRows.rows.map(row=>row.image_url)].filter(Boolean))];
+      const selected=allowedImages.includes(item.imageUrl)?item.imageUrl:allowedImages[0];
       if(!selected || !selected.startsWith("https://")) throw Object.assign(new Error("Un producto no tiene imagen válida."),{status:409});
       total+=price*item.quantity;
       resolved.push({ ...item, product:p, price, image:selected });
