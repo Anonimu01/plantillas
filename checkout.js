@@ -1,0 +1,88 @@
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const section = $("#deliveryCheckout");
+  const form = $("#deliveryForm");
+  if (!section || !form) return;
+  let map, marker, selectedPoint = null;
+  const status = (message) => { const el=$("#mapStatus"); if(el) el.textContent=message; };
+  const setPoint = (lat, lon, zoom=17, label="Punto seleccionado en el mapa.") => {
+    selectedPoint = {lat:Number(lat), lon:Number(lon)};
+    form.elements.latitude.value = selectedPoint.lat.toFixed(7);
+    form.elements.longitude.value = selectedPoint.lon.toFixed(7);
+    if (!map) return;
+    map.setView([lat,lon],zoom);
+    if (marker) marker.setLatLng([lat,lon]);
+    else marker = L.marker([lat,lon],{draggable:true}).addTo(map);
+    marker.off("dragend").on("dragend", e => {
+      const p=e.target.getLatLng(); setPoint(p.lat,p.lng,map.getZoom(),"Marcador ajustado. Confirma la dirección escrita.");
+    });
+    status(label);
+  };
+  const initMap = () => {
+    if (map || !window.L) return;
+    map=L.map("deliveryMap").setView([18.5,-69.98],11);
+    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+    map.on("click",e=>setPoint(e.latlng.lat,e.latlng.lng,17,"Punto elegido manualmente. Escribe y confirma la dirección completa."));
+    setTimeout(()=>map.invalidateSize(),150);
+  };
+  const geocode = async (query) => {
+    const url="https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=do&q="+encodeURIComponent(query);
+    const response=await fetch(url,{headers:{Accept:"application/json"}});
+    if(!response.ok) throw new Error("No se pudo buscar la dirección.");
+    const results=await response.json();
+    if(!results.length) throw new Error("No encontramos esa dirección. Ajusta el mapa manualmente.");
+    const hit=results[0]; setPoint(hit.lat,hit.lon,17,"Resultado del mapa: "+hit.display_name+". Verifica que sea el lugar correcto.");
+  };
+  $("#checkoutButton")?.addEventListener("click",()=>{
+    if(!(window.getCart?.()||[]).length){alert("Agrega productos antes de continuar.");return;}
+    section.hidden=false; initMap(); setTimeout(()=>map?.invalidateSize(),200);
+    section.scrollIntoView({behavior:"smooth",block:"nearest"});
+  });
+  $("#detectLocation")?.addEventListener("click",()=>{
+    if(!navigator.geolocation){status("Este navegador no permite detectar la ubicación.");return;}
+    status("Solicitando permiso de ubicación al dispositivo…");
+    navigator.geolocation.getCurrentPosition(pos=>{
+      setPoint(pos.coords.latitude,pos.coords.longitude,18,"Ubicación detectada. La precisión estimada es de ±"+Math.round(pos.coords.accuracy)+" metros; mueve el marcador si hace falta.");
+      geocodeReverse(pos.coords.latitude,pos.coords.longitude);
+    },err=>status(err.code===1?"No diste permiso. Escribe la dirección y selecciona el punto manualmente.":"No se pudo obtener la ubicación. Selecciona el punto manualmente."),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+  });
+  async function geocodeReverse(lat,lon){
+    try{
+      const r=await fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat="+lat+"&lon="+lon+"&zoom=18");
+      if(!r.ok)return; const d=await r.json(),a=d.address||{};
+      const street=[a.road,a.house_number].filter(Boolean).join(" ");
+      if(street && !form.elements.address.value) form.elements.address.value=street;
+      if(!form.elements.city.value) form.elements.city.value=a.city||a.town||a.village||a.municipality||"";
+      if(!form.elements.district.value) form.elements.district.value=a.suburb||a.neighbourhood||a.city_district||"";
+      status("Dirección aproximada obtenida del mapa. Comprueba calle, número y sector; la ubicación GPS puede tener margen de error.");
+    }catch(_){status("Punto GPS marcado. Completa la dirección manualmente y comprueba el mapa.");}
+  }
+  $("#searchAddress")?.addEventListener("click",async()=>{
+    const address=[form.elements.address.value,form.elements.district.value,form.elements.city.value,"República Dominicana"].filter(Boolean).join(", ");
+    if(address.length<12){status("Escribe calle, número, sector y ciudad antes de buscar.");return;}
+    try{status("Buscando la dirección…");await geocode(address);}catch(e){status(e.message);}
+  });
+  async function getOrder(){
+    if(!form.reportValidity()) return null;
+    if(!selectedPoint) {status("Selecciona el punto de entrega en el mapa.");return null;}
+    const data=Object.fromEntries(new FormData(form));
+    const lines=(window.getCart?.()||[]).map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
+    const total=(window.cart||[]).reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
+    return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:(window.cart||[]).map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price)})),currency:"DOP",total,lines};
+  }
+  $("#whatsappCheckout")?.addEventListener("click",async()=>{
+    const order=await getOrder(); if(!order)return;
+    const d=order.delivery,c=order.customer;
+    const message="PEDIDO PARA ENTREGA\nCliente: "+c.name+"\nCorreo: "+c.email+"\nTeléfono: "+c.phone+"\nDirección: "+d.address+", "+d.district+", "+d.city+"\nReferencia: "+(d.reference||"N/A")+"\nMapa: https://www.google.com/maps?q="+d.latitude+","+d.longitude+"\n\n"+order.lines+"\nTOTAL: RD$"+order.total.toLocaleString("es-DO");
+    window.open("https://wa.me/"+String((JSON.parse(localStorage.getItem("sabor_settings")||"{}").phone)||"18090000000").replace(/\D/g,"")+"?text="+encodeURIComponent(message),"_blank","noopener");
+  });
+  $("#dodoCheckout")?.addEventListener("click",async()=>{
+    const order=await getOrder(); if(!order)return;
+    try{
+      const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({customer:order.customer,delivery:order.delivery,items:order.items,currency:order.currency})});
+      const result=await response.json();
+      if(!response.ok||!result.checkoutUrl) throw new Error(result.message||"La pasarela aún no está configurada en el servidor.");
+      window.location.assign(result.checkoutUrl);
+    }catch(error){alert(error.message+" El botón está preparado, pero se necesita configurar el backend y las credenciales de Dodo Payments antes de cobrar.");}
+  });
+})();

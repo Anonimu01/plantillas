@@ -9,6 +9,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+<style>.delivery-checkout{border-top:1px solid var(--line);padding-top:18px;margin-top:12px}.delivery-checkout[hidden]{display:none}.delivery-checkout h4{font:700 21px "Playfair Display";margin:8px 0}.delivery-checkout p,.delivery-checkout small{color:var(--muted);font-size:12px;line-height:1.5}.delivery-checkout form{display:grid;gap:11px}.delivery-checkout label{display:grid;gap:6px;font-size:11px;font-weight:700}.delivery-checkout input:not([type=checkbox]){width:100%;padding:11px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink)}.delivery-checkout .form-row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.map-actions,.checkout-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}.map-actions .btn,.checkout-actions .btn{font-size:11px;padding:12px 8px}#deliveryMap{height:270px;border-radius:10px;z-index:1}.check-location{display:flex!important;align-items:flex-start;gap:8px}.check-location input{margin-top:2px}.delivery-checkout .full{width:100%}@media(max-width:480px){.delivery-checkout .form-row,.map-actions,.checkout-actions{grid-template-columns:1fr}#deliveryMap{height:240px}}</style>
 </head>
 <body>
 <header class="site-header">
@@ -30,8 +32,27 @@
 </main>
 <footer><a class="brand footer-brand" href="index.html"><span class="brand-mark" id="footerBrandMark">S</span><img class="brand-logo" id="footerBrandLogo" alt="Logo del restaurante"><span><b id="footerBrandName">Sabor &amp; Brasa</b><small>COCINA CON PASIÓN</small></span></a><p>© <span id="year"></span> <span id="footerCopyrightName">Sabor &amp; Brasa</span>. Todos los derechos reservados.</p><a href="admin.html">Administración</a></footer>
 <div id="productDetail" class="product-detail-modal" hidden></div>\n<div class="drawer-backdrop" id="drawerBackdrop"></div>
-<aside class="cart-drawer" id="cartDrawer" aria-hidden="true"><div class="drawer-head"><h3>Tu pedido</h3><button id="closeCart" type="button" aria-label="Cerrar">✕</button></div><div id="cartItems" class="cart-items"></div><div class="cart-total"><span>Total</span><b id="cartTotal">RD$0</b></div><button class="btn btn-primary full" id="checkoutButton" type="button">Enviar pedido por WhatsApp</button></aside>
+<aside class="cart-drawer" id="cartDrawer" aria-hidden="true"><div class="drawer-head"><h3>Tu pedido</h3><button id="closeCart" type="button" aria-label="Cerrar">✕</button></div><div id="cartItems" class="cart-items"></div><div class="cart-total"><span>Total</span><b id="cartTotal">RD$0</b></div><button class="btn btn-primary full" id="checkoutButton" type="button">Continuar con la entrega</button><section id="deliveryCheckout" class="delivery-checkout" hidden>
+  <h4>Datos para la entrega</h4>
+  <p>Completa tus datos y confirma el punto de entrega en el mapa. La ubicación del dispositivo requiere tu permiso.</p>
+  <form id="deliveryForm">
+    <label>Nombre completo<input name="name" autocomplete="name" required minlength="3"></label>
+    <label>Correo electrónico<input name="email" type="email" autocomplete="email" required></label>
+    <label>Teléfono<input name="phone" type="tel" autocomplete="tel" required minlength="7"></label>
+    <label>Dirección escrita (calle, número, edificio o casa)<input name="address" autocomplete="street-address" required minlength="6" placeholder="Escribe la dirección completa"></label>
+    <div class="form-row"><label>Ciudad<input name="city" autocomplete="address-level2" required></label><label>Sector / municipio<input name="district" required></label></div>
+    <label>Referencia para llegar (opcional)<input name="reference" placeholder="Color de la casa, negocio cercano..."></label>
+    <div class="map-actions"><button type="button" class="btn btn-outline" id="detectLocation">Detectar mi ubicación</button><button type="button" class="btn btn-outline" id="searchAddress">Buscar dirección escrita</button></div>
+    <div id="deliveryMap" role="application" aria-label="Mapa para elegir el punto de entrega"></div>
+    <small id="mapStatus" aria-live="polite">Mueve el marcador para ajustar el punto exacto. También puedes tocar el mapa.</small>
+    <label class="check-location"><input type="checkbox" name="confirmLocation" required> Confirmo que la dirección escrita y el punto del mapa corresponden al lugar de entrega.</label>
+    <input type="hidden" name="latitude" required><input type="hidden" name="longitude" required>
+    <div class="checkout-actions"><button class="btn btn-primary full" id="whatsappCheckout" type="button">Enviar pedido por WhatsApp</button><button class="btn btn-outline full" id="dodoCheckout" type="button">Pagar con Dodo Payments</button></div>
+  </form>
+</section></aside>
 <a class="floating-whatsapp" id="floatingWhatsapp" href="https://wa.me/18090000000" target="_blank" rel="noopener" aria-label="Contactar por WhatsApp">◉</a>
 <script src="app.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+<script src="checkout.js"></script>
 </body>
 </html>

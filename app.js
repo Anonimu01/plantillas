@@ -45,3 +45,5 @@ const year=document.getElementById("year");if(year)year.textContent=new Date().g
 window.addEventListener("storage",event=>{if(["sabor_products","sabor_categories","sabor_ads","sabor_settings"].includes(event.key)){products=read("sabor_products",seedProducts);categoriesSaved=read("sabor_categories",[]);ads=read("sabor_ads",ads);renderCategories();renderProducts();syncContactLinks();syncRestaurantBrand()}});
 const reservationForm=document.getElementById("reservationForm");if(reservationForm)reservationForm.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const msg="Hola, deseo solicitar una reserva. Nombre: "+d.name+". Teléfono: "+d.phone+". Fecha: "+d.date+". Hora: "+d.time+". Personas: "+d.people+".";window.open("https://wa.me/"+restaurantPhone()+"?text="+encodeURIComponent(msg),"_blank")};
 renderCategories();renderProducts();renderCart();syncContactLinks();syncRestaurantBrand();
+// API de lectura para el módulo de checkout (mantiene el carrito privado).
+window.getCart = () => cart.map(item => ({...item}));
