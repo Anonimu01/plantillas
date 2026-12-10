@@ -83,11 +83,24 @@
     const total=cartItems.reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
     return {id:"SB-"+Date.now().toString(36).toUpperCase(),confirmationToken:(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now()),createdAt:new Date().toISOString(),status:"pendiente",customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:cartItems.map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price),imageUrl:(typeof x.image==="string"&&/^https?:\/\//i.test(x.image))?x.image:null})),currency:"DOP",total,lines};
   }
+  async function createServerOrder(order){
+    const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
+      customer:order.customer,delivery:order.delivery,currency:"DOP",
+      items:order.items.map(item=>({productId:item.productId,variantName:item.variant,quantity:item.quantity,imageUrl:item.imageUrl}))
+    })});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok) throw new Error(result.message||"No se pudo registrar el pedido en el servidor.");
+    return result;
+  }
   function persistOrder(order){const all=(()=>{try{return JSON.parse(localStorage.getItem("sabor_orders")||"[]")}catch{return []}})();all.unshift(order);localStorage.setItem("sabor_orders",JSON.stringify(all));return order;}
   function confirmationLink(order){const url=new URL("confirmar-pedido.html",window.location.href);url.searchParams.set("pedido",order.id);url.searchParams.set("token",order.confirmationToken);return url.href;}
   /* Pago en efectivo: después de validar la dirección, prepara el pedido en WhatsApp. */
   $("#whatsappCheckout")?.addEventListener("click",async()=>{
     const order=await getOrder(); if(!order)return;
+    let saved;
+    try { status("Registrando el pedido de forma segura…"); saved=await createServerOrder(order); }
+    catch(error) { alert(error.message+" No se envió el pedido. Comprueba que el backend y la base de datos estén conectados."); return; }
+    Object.assign(order,saved.order,{confirmationToken:saved.confirmationToken});
     persistOrder(order);
     const d=order.delivery,c=order.customer;
     const message="PEDIDO CON PAGO EN EFECTIVO AL RECIBIR\nPedido: "+order.id+"\nEnlace para confirmar recepción después de recibirlo: "+confirmationLink(order)+"\nCliente: "+c.name+"\nCorreo: "+c.email+"\nTeléfono: "+c.phone+"\nDirección: "+d.address+", "+d.district+", "+d.city+"\nReferencia: "+(d.reference||"N/A")+"\nMapa: https://www.google.com/maps?q="+d.latitude+","+d.longitude+"\n\n"+order.lines+"\nTOTAL: RD$"+order.total.toLocaleString("es-DO");
@@ -105,7 +118,6 @@
   $("#dodoCheckout")?.addEventListener("click",async()=>{
     const order=await getOrder(); if(!order)return;
     try{
-      persistOrder(order);
       const response=await fetch("/api/checkout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({orderId:order.id,confirmationToken:order.confirmationToken,customer:order.customer,delivery:order.delivery,items:order.items,currency:order.currency,total:order.total})});
       const result=await response.json();
       if(!response.ok||!result.checkoutUrl) throw new Error(result.message||"La pasarela aún no está configurada en el servidor.");
