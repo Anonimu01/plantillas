@@ -1,11 +1,15 @@
-# Instalación y configuración del backend — Sabor & Brasa
+# Instalación y configuración — Sabor & Brasa
 
-## Requisitos
+Para una instalación autónoma en un servidor con Docker, sigue primero **[INSTALL.md](INSTALL.md)**. Ese método levanta la aplicación y PostgreSQL, conserva la base de datos en un volumen y ejecuta las migraciones al arrancar.
+
+## Instalación manual (sin Docker)
+
+### Requisitos
 - Node.js 20 o superior.
 - PostgreSQL 14 o superior, accesible desde el servidor.
 - HTTPS en el dominio de producción.
 
-## 1. Configurar el entorno
+### 1. Configurar el entorno
 Copia `.env.example` a `.env` y completa:
 - `DATABASE_URL`: conexión privada a PostgreSQL.
 - `JWT_SECRET`: secreto aleatorio de al menos 32 caracteres.
@@ -15,7 +19,7 @@ Copia `.env.example` a `.env` y completa:
 
 No publiques `.env`, no coloques secretos en JavaScript del navegador y no reutilices credenciales de demostración en producción. El archivo `.gitignore` ya excluye `.env`.
 
-## 2. Instalar dependencias y preparar PostgreSQL
+### 2. Instalar dependencias y preparar PostgreSQL
 ```bash
 npm install
 npm run db:migrate
@@ -23,24 +27,24 @@ npm run db:migrate
 
 El comando aplica, en orden, `database/schema.sql`, `database/backend-migration.sql` y `database/payments-migration.sql`. Registra las migraciones completadas en `app_migrations`, evita repetirlas y revierte la migración actual si ocurre un error. Se puede volver a ejecutar para comprobar el estado.
 
-## 3. Crear el administrador
+### 3. Crear el administrador
 ```bash
 npm run admin:create
 ```
 
 El comando crea o actualiza el administrador indicado en `.env`. Protege esa contraseña y cambia cualquier clave inicial antes de publicar.
 
-## 4. Iniciar y comprobar
+### 4. Iniciar y comprobar
 ```bash
 npm run check
 npm start
-``
+```
 
 El servidor escucha en `PORT` (8080 por defecto). Comprueba `GET /api/health`; la respuesta esperada incluye `status: ok` y `database: connected`.
 
 ## Estado real de integración en el código
 - El backend Express usa PostgreSQL y contiene rutas de autenticación, catálogo, administración, pedidos, confirmación de recepción, reseñas y configuración.
-- El catálogo público de `app.js` solicita `GET /api/products` y `GET /api/categories`; conserva un catálogo local de demostración como respaldo si la API no responde. En producción hay que comprobar que el servidor y la base de datos estén disponibles para no mostrar datos de demostración.
+- El catálogo público de `app.js` solicita `GET /api/products` y `GET /api/categories`; revisa la sección de limitaciones de `BACKEND-INTEGRATION.md` para el comportamiento de respaldo.
 - `admin-api.js` autentica contra `/api/admin/login` y utiliza la API para productos, categorías, pedidos, reseñas y resumen. El token administrativo se conserva en `sessionStorage`.
 - `checkout.js` registra los pedidos en `POST /api/orders`. El carrito y una copia local del pedido todavía usan `localStorage`; la fuente persistente del pedido es PostgreSQL.
 - Las fotografías se guardan actualmente como URL HTTPS en PostgreSQL. Todavía no hay un servicio de carga/almacenamiento permanente de archivos integrado; falta seleccionar e integrar el proveedor de almacenamiento.
