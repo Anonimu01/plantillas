@@ -25,7 +25,7 @@ app.use(cors({ origin(origin, cb) {
   if (!origin || !allowedOrigins.length || allowedOrigins.includes(origin)) return cb(null, true);
   return cb(new Error("Origen no permitido por CORS"));
 }, credentials: true }));
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "1mb", verify: (req, _res, buffer) => { req.rawBody = Buffer.from(buffer); } }));
 app.use("/api", rateLimit({ windowMs: 15 * 60 * 1000, limit: 300, standardHeaders: true, legacyHeaders: false }));
 
 const asyncRoute = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
@@ -124,10 +124,29 @@ app.post("/api/admin/products", auth, asyncRoute(async (req,res) => {
 }));
 app.patch("/api/admin/products/:id", auth, asyncRoute(async (req,res) => {
   const id=idSchema.parse(req.params.id), p=productSchema.partial().parse(req.body);
-  const old=await pool.query("SELECT * FROM products WHERE id=$1",[id]); if(!old.rowCount)return res.status(404).json({message:"Producto no encontrado."});
-  const next={name:p.name??old.rows[0].name,description:p.description??old.rows[0].description,price:p.price??old.rows[0].price,image:p.image??old.rows[0].main_image};
-  await pool.query("UPDATE products SET name=$1,description=$2,price=$3,main_image=$4,updated_at=now() WHERE id=$5",[next.name,next.description,next.price,next.image,id]);
-  res.json({ product:{id,...next} });
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const old=await client.query("SELECT * FROM products WHERE id=$1 FOR UPDATE",[id]);
+    if(!old.rowCount){await client.query("ROLLBACK");return res.status(404).json({message:"Producto no encontrado."});}
+    const categoryName=p.category;
+    let categoryId=old.rows[0].category_id;
+    if(categoryName){const c=await client.query("INSERT INTO categories(name) VALUES($1) ON CONFLICT(name) DO UPDATE SET active=true RETURNING id",[categoryName]);categoryId=c.rows[0].id;}
+    const next={name:p.name??old.rows[0].name,description:p.description??old.rows[0].description,price:p.price??old.rows[0].price,image:p.image??old.rows[0].main_image};
+    await client.query("UPDATE products SET category_id=$1,name=$2,description=$3,price=$4,main_image=$5,updated_at=now() WHERE id=$6",[categoryId,next.name,next.description,next.price,next.image,id]);
+    if(p.images!==undefined || p.image!==undefined){
+      await client.query("DELETE FROM product_images WHERE product_id=$1 AND variant_id IS NULL",[id]);
+      for(const [i,url] of [...new Set([next.image,...(p.images||[])])].entries()) await client.query("INSERT INTO product_images(product_id,image_url,position,is_primary) VALUES($1,$2,$3,$4)",[id,url,i,i===0]);
+    }
+    if(p.variants!==undefined){
+      await client.query("DELETE FROM product_variants WHERE product_id=$1",[id]);
+      for(const v of p.variants){
+        const vr=await client.query("INSERT INTO product_variants(product_id,name,price) VALUES($1,$2,$3) RETURNING id",[id,v.name,v.price]);
+        for(const [i,url] of [...new Set([v.image,...v.images].filter(Boolean))].entries()) await client.query("INSERT INTO product_images(product_id,variant_id,image_url,position,is_primary) VALUES($1,$2,$3,$4,$5)",[id,vr.rows[0].id,url,i,i===0]);
+      }
+    }
+    await client.query("COMMIT");res.json({product:{id,...next,category:categoryName}});
+  } catch(e){await client.query("ROLLBACK");throw e;} finally{client.release();}
 }));
 app.delete("/api/admin/products/:id", auth, asyncRoute(async (req,res) => { const id=idSchema.parse(req.params.id); const r=await pool.query("UPDATE products SET active=false,updated_at=now() WHERE id=$1",[id]); if(!r.rowCount)return res.status(404).json({message:"Producto no encontrado."});res.status(204).end(); }));
 app.get("/api/admin/categories", auth, asyncRoute(async (_req,res)=>{const {rows}=await pool.query("SELECT * FROM categories ORDER BY sort_order,name");res.json({categories:rows});}));
@@ -215,11 +234,47 @@ app.patch("/api/admin/settings", auth, asyncRoute(async(req,res)=>{
   for(const [key,value] of Object.entries(settings)) await pool.query("INSERT INTO restaurant_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()",[key,JSON.stringify(value)]);
   res.json({ok:true});
 }));
-app.post("/api/checkout", asyncRoute(async(_req,res)=> {
-  // No se simula una sesión de pago: activar solo después de integrar las credenciales y webhook oficial.
-  if(!process.env.DODO_API_KEY || !process.env.DODO_WEBHOOK_SECRET || !process.env.DODO_PRODUCT_ID)
-    return res.status(503).json({message:"Dodo Payments no está configurado. El pedido no fue cobrado."});
-  return res.status(503).json({message:"Falta completar la integración oficial de creación de pagos y verificación de webhook para esta cuenta de Dodo."});
+app.post("/api/checkout", asyncRoute(async(req,res)=>{
+  const orderId=z.string().min(5).max(40).parse(req.body.orderId);
+  if(!process.env.DODO_API_KEY || !process.env.DODO_PRODUCT_ID || !process.env.DODO_WEBHOOK_SECRET)
+    return res.status(503).json({message:"Configura DODO_API_KEY, DODO_PRODUCT_ID y DODO_WEBHOOK_SECRET en el servidor."});
+  const {rows}=await pool.query(`SELECT o.id,o.public_id,o.total,o.currency,c.email,c.name FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.public_id=$1 AND o.status='pendiente'`,[orderId]);
+  if(!rows.length)return res.status(404).json({message:"Pedido pendiente no encontrado."});
+  const order=rows[0], rate=Number(process.env.DODO_DOP_TO_USD);
+  if(!Number.isFinite(rate)||rate<=0)return res.status(503).json({message:"Configura DODO_DOP_TO_USD con la tasa RD$ por US$ antes de habilitar cobros."});
+  const cents=Math.round(Number(order.total)/rate*100);
+  if(cents<100)return res.status(400).json({message:"El total convertido no alcanza el mínimo de cobro configurado."});
+  const base=process.env.DODO_ENVIRONMENT==="test_mode"?"https://test.dodopayments.com":"https://live.dodopayments.com";
+  const response=await fetch(base+"/checkouts",{method:"POST",headers:{"Authorization":"Bearer "+process.env.DODO_API_KEY,"Content-Type":"application/json","x-api-version":process.env.DODO_API_VERSION||"2025-09-30"},body:JSON.stringify({
+    product_cart:[{product_id:process.env.DODO_PRODUCT_ID,quantity:1,amount:cents}],
+    customer:{email:order.email,name:order.name},
+    return_url:process.env.DODO_RETURN_URL||new URL("/pago-resultado.html",process.env.PUBLIC_BASE_URL||"http://localhost:8080").toString(),
+    metadata:{order_id:order.public_id,order_currency:"DOP",order_total:String(order.total),exchange_rate:String(rate)}
+  })});
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok){console.error("Dodo checkout error",response.status,payload);return res.status(502).json({message:"Dodo no pudo crear la sesión de pago.",providerStatus:response.status});}
+  const checkoutUrl=payload.checkout_url||payload.checkoutUrl;
+  if(!checkoutUrl)return res.status(502).json({message:"Dodo respondió sin una URL de pago."});
+  await pool.query("UPDATE orders SET payment_provider='dodo',payment_status='pending',payment_session_id=$1,updated_at=now() WHERE public_id=$2",[payload.session_id||payload.id||null,order.public_id]);
+  res.json({checkoutUrl,orderId:order.public_id});
+}));
+app.post("/api/webhooks/dodo",asyncRoute(async(req,res)=>{
+  const id=req.get("webhook-id"),timestamp=req.get("webhook-timestamp"),signature=req.get("webhook-signature");
+  if(!id||!timestamp||!signature||!process.env.DODO_WEBHOOK_SECRET||!req.rawBody)return res.status(400).json({message:"Webhook incompleto."});
+  const age=Math.abs(Date.now()/1000-Number(timestamp));if(!Number.isFinite(age)||age>300)return res.status(401).json({message:"Webhook expirado."});
+  const signed=id+"."+timestamp+"."+req.rawBody.toString("utf8");
+  const expected=require("node:crypto").createHmac("sha256",process.env.DODO_WEBHOOK_SECRET).update(signed).digest("base64");
+  const valid=signature.split(" ").some(part=>{const value=part.split(",").pop();try{return require("node:crypto").timingSafeEqual(Buffer.from(value),Buffer.from(expected));}catch{return false;}});
+  if(!valid)return res.status(401).json({message:"Firma de webhook inválida."});
+  const event=req.body||{},type=event.type||event.event_type||"",data=event.data||event;
+  const metadata=data.metadata||data.payment?.metadata||{};
+  const orderId=metadata.order_id;
+  if(type==="payment.succeeded"||type==="payment.succeeded.v2"||type==="payment_success"){
+    if(orderId)await pool.query("UPDATE orders SET payment_status='paid',status='confirmado',payment_id=$1,updated_at=now() WHERE public_id=$2 AND payment_status<>'paid'",[data.payment_id||data.id||null,orderId]);
+  } else if(type==="payment.failed"||type==="payment.cancelled"||type==="payment_failed"){
+    if(orderId)await pool.query("UPDATE orders SET payment_status='failed',updated_at=now() WHERE public_id=$1 AND payment_status<>'paid'",[orderId]);
+  }
+  res.json({received:true});
 }));
 
 // Serve the existing static storefront from the repository root.
