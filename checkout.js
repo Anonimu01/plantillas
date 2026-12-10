@@ -66,9 +66,10 @@
     if(!form.reportValidity()) return null;
     if(!selectedPoint) {status("Selecciona el punto de entrega en el mapa.");return null;}
     const data=Object.fromEntries(new FormData(form));
-    const lines=(window.getCart?.()||[]).map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
-    const total=(window.cart||[]).reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
-    return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:(window.cart||[]).map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price)})),currency:"DOP",total,lines};
+    const cartItems=window.getCart?.()||[];
+    const lines=cartItems.map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
+    const total=cartItems.reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
+    return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:cartItems.map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price)})),currency:"DOP",total,lines};
   }
   $("#whatsappCheckout")?.addEventListener("click",async()=>{
     const order=await getOrder(); if(!order)return;
