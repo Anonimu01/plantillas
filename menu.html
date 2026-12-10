@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Carta de menú de Sabor & Brasa. Explora nuestros platos, categorías y variedades.">
+  <title>Carta de menú | Sabor &amp; Brasa</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <style>
+    .menu-cover{padding:76px 7% 62px;text-align:center;background:linear-gradient(135deg,#241811,#49301f 58%,#754a2c);color:#fff}
+    .menu-cover .eyebrow{color:#e9bd83}.menu-cover h1{font:800 clamp(42px,7vw,76px) "Playfair Display";margin:12px 0}.menu-cover p{max-width:650px;margin:0 auto;color:#f0dfce;line-height:1.8}
+    .menu-paper{max-width:1240px;margin:0 auto;padding:54px 5% 80px}.menu-paper-head{text-align:center;margin-bottom:28px}.menu-paper-head h2{font:700 34px "Playfair Display"}.menu-paper-head p{color:var(--muted)}
+    body[data-menu-carta="true"] .category-tabs{justify-content:center;gap:9px;margin:26px 0 34px}
+    body[data-menu-carta="true"] .product-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}
+    body[data-menu-carta="true"] .product-card{overflow:hidden;border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+    body[data-menu-carta="true"] .product-image{height:245px}
+    body[data-menu-carta="true"] .product-info{padding:19px 20px 22px}
+    body[data-menu-carta="true"] .product-info h3{font:700 23px "Playfair Display"}
+    body[data-menu-carta="true"] .product-info p{font-size:13px;line-height:1.7;min-height:42px}
+    body[data-menu-carta="true"] .quick-add{display:none!important}
+    body[data-menu-carta="true"] .detail-copy label:has(#detailQty),body[data-menu-carta="true"] #detailAdd{display:none!important}
+    body[data-menu-carta="true"] .detail-copy .price{display:inline-block;margin-top:10px}
+    .menu-note{text-align:center;color:var(--muted);font-size:13px;margin:32px auto 0;max-width:650px}
+    @media(max-width:900px){body[data-menu-carta="true"] .product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}body[data-menu-carta="true"] .product-image{height:210px}}
+    @media(max-width:560px){.menu-cover{padding:58px 6% 48px}.menu-paper{padding:38px 5% 60px}body[data-menu-carta="true"] .product-grid{grid-template-columns:1fr;gap:18px}body[data-menu-carta="true"] .product-image{height:230px}body[data-menu-carta="true"] .product-info h3{font-size:21px}}
+  </style>
+</head>
+<body data-menu-carta="true">
+<header class="site-header">
+  <button class="menu-toggle" id="menuToggle" type="button" aria-label="Abrir menú" aria-expanded="false">☰</button>
+  <a class="brand" href="index.html"><span class="brand-mark" id="brandMark">S</span><img class="brand-logo" id="brandLogo" alt="Logo del restaurante"><span><b id="brandName">Sabor &amp; Brasa</b><small>COCINA CON PASIÓN</small></span></a>
+  <nav class="main-nav" id="mainNav"><a href="index.html">Inicio</a><a href="menu.html" aria-current="page">Carta de menú</a><a href="productos.html">Productos para ordenar</a><a href="index.html#reservas">Reservas</a></nav>
+  <div class="header-actions"><button class="icon-button" id="themeToggle" type="button" aria-label="Cambiar tema">☼</button></div>
+</header>
+<main>
+  <section class="menu-cover"><span class="eyebrow">SABOR &amp; BRASA · COCINA CON PASIÓN</span><h1>Nuestra carta</h1><p>Descubre los sabores que preparamos para compartir en nuestra mesa. Explora las categorías y abre cada plato para conocer sus variedades, fotografías y detalles.</p></section>
+  <section class="menu-paper">
+    <div class="menu-paper-head"><span class="eyebrow">ELIGE TU ANTOJO</span><h2>La carta del restaurante</h2><p>Una selección organizada para disfrutar con calma.</p></div>
+    <div class="category-tabs" id="categoryTabs"></div>
+    <div id="productGrid" class="product-grid"></div>
+    <p class="menu-note">Los platos, precios, fotografías, categorías y variedades de esta carta se administran desde el panel del restaurante y se comparten con el catálogo de Productos.</p>
+  </section>
+</main>
+<footer><a class="brand footer-brand" href="index.html"><span class="brand-mark" id="footerBrandMark">S</span><img class="brand-logo" id="footerBrandLogo" alt="Logo del restaurante"><span><b id="footerBrandName">Sabor &amp; Brasa</b><small>COCINA CON PASIÓN</small></span></a><p>© <span id="year"></span> <span id="footerCopyrightName">Sabor &amp; Brasa</span>. Todos los derechos reservados.</p><a href="admin.html">Administración</a></footer>
+<div id="productDetail" class="product-detail-modal" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
