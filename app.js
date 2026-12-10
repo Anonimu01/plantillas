@@ -2,10 +2,10 @@ const seedProducts=[
 {id:1,name:"Hamburguesa de la casa",category:"Hamburguesas",price:395,description:"Carne a la parrilla, queso, vegetales frescos y salsa especial.",image:"https://images.unsplash.com/photo-1568901346375-23c9450c58cd?w=700&q=85",tag:"Favorito"},
 {id:2,name:"Pizza artesanal",category:"Pizzas",price:550,description:"Masa artesanal, mozzarella y salsa de tomate de la casa.",image:"https://images.unsplash.com/photo-1574071318508-1cdbab80d002?w=700&q=85",tag:"Popular"},
 {id:3,name:"Pasta cremosa",category:"Pastas",price:460,description:"Pasta al dente con salsa cremosa y parmesano.",image:"https://images.unsplash.com/photo-1473093295043-cdd812d0e601?w=700&q=85",tag:""},
-{id:4,name:"Ensalada fresca",category:"Ensaladas",price:325,description:"Vegetales frescos, aguacate y aderezo de la casa.",image:"https://images.unsplash.com/photo-1512621776951-a57141f2e3a0?auto=format&fit=crop&w=700&q=85",tag:""},
+{id:4,name:"Ensalada fresca",category:"Ensaladas",price:325,description:"Vegetales frescos, aguacate y aderezo de la casa.",image:"https://images.unsplash.com/photo-1540420773420-3366772f4999?auto=format&fit=crop&w=700&q=85",tag:""},
 {id:5,name:"Pollo a la parrilla",category:"Platos fuertes",price:495,description:"Pollo jugoso acompañado de guarnición del día.",image:"https://images.unsplash.com/photo-1532550907401-a500c9a57435?w=700&q=85",tag:""},
 {id:6,name:"Tacos especiales",category:"Platos fuertes",price:375,description:"Tres tacos con vegetales, proteína y salsa fresca.",image:"https://images.unsplash.com/photo-1551504734-5ee1c4a1479b?w=700&q=85",tag:""},
-{id:7,name:"Limonada natural",category:"Bebidas",price:140,description:"Limón recién exprimido, hielo y un toque de menta.",image:"https://images.unsplash.com/photo-1513558161293-c9a7d1e5e36f?auto=format&fit=crop&w=700&q=85",tag:""},
+{id:7,name:"Limonada natural",category:"Bebidas",price:140,description:"Limón recién exprimido, hielo y un toque de menta.",image:"https://images.unsplash.com/photo-1544145945-f90425340c7e?auto=format&fit=crop&w=700&q=85",tag:""},
 {id:8,name:"Cheesecake",category:"Postres",price:220,description:"Postre cremoso con base crujiente y fruta.",image:"https://images.unsplash.com/photo-1533134242443-d4fd215305ad?w=700&q=85",tag:""},
 {id:9,name:"Alitas BBQ",category:"Entradas",price:390,description:"Alitas doradas bañadas en salsa BBQ.",image:"https://images.unsplash.com/photo-1527477396000-e27163b481c2?w=700&q=85",tag:"Nuevo"},
 {id:10,name:"Papas fritas",category:"Entradas",price:180,description:"Papas crujientes con salsa de la casa.",image:"https://images.unsplash.com/photo-1573080496219-bb080dd4f877?w=700&q=85",tag:""},
@@ -21,8 +21,8 @@ let products=read("sabor_products",seedProducts),ads=read("sabor_ads",[{title:"�
 if(!Array.isArray(products)||products.length===0){products=[...seedProducts];write("sabor_products",products)}else{const ids=new Set(products.map(p=>Number(p.id)));const missing=seedProducts.filter(p=>!ids.has(Number(p.id)));if(missing.length){products=[...products,...missing];write("sabor_products",products)}}
 // Corrige referencias de imágenes incompletas que ya estuvieran guardadas en el navegador.
 const repairProductImageUrl=url=>typeof url==="string"?url
-  .replace("photo-1512621776951-a57141f2e","photo-1512621776951-a57141f2e3a0")
-  .replace("photo-1513558161293-c9a7d1e5e","photo-1513558161293-c9a7d1e5e36f"):url;
+  .replace("photo-1512621776951-a57141f2e3a0","photo-1540420773420-3366772f4999")
+  .replace("photo-1513558161293-c9a7d1e5e36f","photo-1544145945-f90425340c7e"):url;
 let repairedSavedImages=false;
 products=products.map(p=>{
   const image=repairProductImageUrl(p.image);
@@ -42,10 +42,10 @@ const categories=()=>["Todos",...new Set([...categoriesSaved,...products.map(p=>
 function renderCategories(){const el=document.getElementById("categoryTabs");if(!el)return;el.innerHTML=categories().map(c=>{const count=c==="Todos"?products.length:products.filter(p=>p.category===c).length;return '<button class="'+(activeCategory===c?"active":"")+'" data-category="'+escapeHtml(c)+'"><span>'+escapeHtml(c)+'</span><small class="category-count">'+count+'</small></button>'}).join("");el.querySelectorAll("button").forEach(b=>b.onclick=()=>{activeCategory=b.dataset.category;renderCategories();renderProducts()})}
 const galleryPhotos={
   "Bebidas":[
-    "photo-1513558161293-c9a7d1e5e36f","photo-1517701604599-bb29b565090c","photo-1515003197210-e0cd7184f8b5","photo-1544145945-f90425340c7e","photo-1556679343-c7306c1976bc","photo-1499638673689-79a0b5115d87"
+    "photo-1544145945-f90425340c7e","photo-1517701604599-bb29b565090c","photo-1515003197210-e0cd7184f8b5","photo-1544145945-f90425340c7e","photo-1556679343-c7306c1976bc","photo-1499638673689-79a0b5115d87"
   ],
   "Ensaladas":[
-    "photo-1512621776951-a57141f2e3a0","photo-1540420773420-3366772f4999","photo-1511690743698-d9d85f2fbf38","photo-1547592180-85f173990554","photo-1518977676601-b53f82aba655","photo-1490645935967-10de6ba17061"
+    "photo-1540420773420-3366772f4999","photo-1540420773420-3366772f4999","photo-1511690743698-d9d85f2fbf38","photo-1547592180-85f173990554","photo-1518977676601-b53f82aba655","photo-1490645935967-10de6ba17061"
   ],
   "Pizzas":[
     "photo-1574071318508-1cdbab80d002","photo-1513104890138-7c749659a591","photo-1571407970349-bc81e7e96d47","photo-1579751626657-72bc17010498","photo-1604917877934-07d8d248d396","photo-1593560708920-61dd98c46a4e"
@@ -60,7 +60,7 @@ const galleryPhotos={
     "photo-1473093295043-cdd812d0e601","photo-1551183053-bf91a1d81141","photo-1555949258-eb67b1ef0ce","photo-1556761223-4c4282c73f77","photo-1563379091339-03246963d96c","photo-1555939594-58d7cb561ad1"
   ],
   "Platos fuertes":[
-    "photo-1532550907401-a500c9a57435","photo-1546069901-ba9599a7e63c","photo-1547592180-85f173990554","photo-1512621776951-a57141f2e3a0","photo-1544025162-d76694265947","photo-1504674900247-0877df9cc836"
+    "photo-1532550907401-a500c9a57435","photo-1546069901-ba9599a7e63c","photo-1547592180-85f173990554","photo-1540420773420-3366772f4999","photo-1544025162-d76694265947","photo-1504674900247-0877df9cc836"
   ]
 };
 function photoUrl(id){return "https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=900&q=85"}
