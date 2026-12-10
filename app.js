@@ -41,7 +41,67 @@ products=products.map(p=>{
  }
  return p;
 });
+
 if(seededGalleriesAdded)write("sabor_products",products);
+
+// Variedades de muestra para todos los productos del menú.
+// Cada variedad tiene foto principal propia y dos fotos adicionales.
+// Solo se agregan a productos de demostración que aún no tengan variedades.
+const sampleVariantSpecs={
+ 1:[["Clásica",395],["Doble carne",495]],
+ 2:[["Pizza artesanal clásica",550],["Pizza mixta",650],["Pizza pepperoni",625]],
+ 3:[["Pasta Alfredo",490],["Pasta boloñesa",520]],
+ 4:[["Ensalada verde",325],["Ensalada César",390]],
+ 5:[["Pollo a la parrilla",495],["Pollo con vegetales",545]],
+ 6:[["Tacos de pollo",375],["Tacos mixtos",450]],
+ 7:[["Limonada clásica",140],["Limonada con hierbabuena",165]],
+ 8:[["Cheesecake clásico",220],["Cheesecake de fresa",250]],
+ 9:[["Alitas BBQ",390],["Alitas picantes",420]],
+ 10:[["Papas clásicas",180],["Papas con queso",240]],
+ 11:[["Sándwich clásico",310],["Sándwich doble pollo",390]],
+ 12:[["Nachos clásicos",340],["Nachos mixtos",420]],
+ 13:[["Arroz con vegetales",420],["Arroz con pollo",490]],
+ 14:[["Batida de fresa",190],["Batida de chocolate",210]],
+ 15:[["Flan casero",160],["Flan con dulce de leche",190]]
+};
+const extraVariantPhotoIds=[
+ "photo-1550547660-d9450f859349","photo-1553979459-d2229ba7433a","photo-1565299624946-b28f40a0ae38",
+ "photo-1551183053-bf91a1d81141","photo-1529042410759-befb1204b468","photo-1569718212165-3a8278d5f624",
+ "photo-1511690743698-d9d85f2fbf38","photo-1490645935967-10de6ba17061","photo-1544025162-d76694265947",
+ "photo-1504674900247-0877df9cc836","photo-1552332386-f8dd00dc2f85","photo-1565299585323-38d6b0865b47",
+ "photo-1517701604599-bb29b565090c","photo-1556679343-c7306c1976bc","photo-1499638673689-79a0b5115d87",
+ "photo-1578985545062-69928b1d9587","photo-1488477181946-6428a0291777","photo-1563805042-7684c019e1cb",
+ "photo-1528605248644-14dd04022da1","photo-1608039829572-78524f79c4c7","photo-1630384060421-cb20d0e0649d",
+ "photo-1553909489-cd47e0ef937f","photo-1525351484163-7529414344d8","photo-1512621776951-a57141f2e3a0",
+ "photo-1505252585461-04db1eb84625","photo-1513104890138-7c749659a591","photo-1571407970349-bc81e7e96d47"
+];
+let sampleVariantsAdded=false;
+products=products.map(p=>{
+ const specs=sampleVariantSpecs[Number(p.id)];
+ const seed=seedProducts.find(s=>Number(s.id)===Number(p.id)&&s.image===p.image);
+ if(!seed||!specs|| (Array.isArray(p.variants)&&p.variants.length))return p;
+ const pool=[];
+ const seen=new Set();
+ const addPhoto=url=>{
+  if(typeof url!=="string"||!url.startsWith("https://"))return;
+  const id=(url.match(/photo-[^?]+/)||[])[0]||url;
+  if(seen.has(id))return;
+  seen.add(id);pool.push(url);
+ };
+ [p.image,...(Array.isArray(p.images)?p.images:[])].forEach(addPhoto);
+ for(const id of extraVariantPhotoIds){
+  if(pool.length>=specs.length*3)break;
+  addPhoto("https://images.unsplash.com/"+id+"?auto=format&fit=crop&w=900&q=85");
+ }
+ const variants=specs.map(([name,price],i)=>{
+  const photos=pool.slice(i*3,i*3+3);
+  return {name,price,image:photos[0]||p.image,images:photos.slice(1)};
+ });
+ sampleVariantsAdded=true;
+ return {...p,variants};
+});
+if(sampleVariantsAdded)write("sabor_products",products);
+
 
 let categoriesSaved=read("sabor_categories",[]);
 let activeCategory="Todos",adIndex=0;
