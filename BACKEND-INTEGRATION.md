@@ -1,35 +1,39 @@
-# Integración backend — Sabor & Brasa
+# Integración frontend y backend — Sabor & Brasa
 
-El panel incorpora un adaptador temporal de navegador y el objeto `window.SaborReviews`. Para producción, configura antes de cargar los scripts:
+La aplicación se sirve desde el mismo servidor Express y usa rutas relativas `/api`; por eso, en la instalación estándar, el sitio y el backend deben publicarse bajo el mismo dominio HTTPS.
 
-```html
-<script>window.SABOR_CONFIG={apiBaseUrl:"https://TU-DOMINIO/api"};</script>
-```
+## Catálogo público
+`app.js` solicita `GET /api/products` y `GET /api/categories`. La API obtiene los productos activos, sus categorías, variantes y galerías desde PostgreSQL. Si la API no responde, el frontend conserva un catálogo local de demostración: en producción debe comprobarse la disponibilidad del backend y no tomar ese catálogo de respaldo como inventario real.
 
-## Contrato REST esperado
-- `GET /admin/dashboard`: totales, pedidos pendientes, promedio y reseñas.
-- `GET|POST /admin/products`, `PATCH|DELETE /admin/products/:id`.
-- `GET|POST /admin/categories`, `PATCH|DELETE /admin/categories/:id`.
-- `GET /admin/orders?status=`, `PATCH /admin/orders/:id/status`.
-- `POST /orders`: crear pedido con líneas, variedad, precio e imagen elegida.
-- `POST /orders/:id/customer-confirmation`: confirmar recepción por el cliente.
-- `GET /products/:id/reviews`, `POST /reviews`.
-- `PATCH /admin/reviews/:id`: moderar/publicar; `DELETE /admin/reviews/:id`.
-- `GET|PATCH /admin/settings`, `GET|POST|PATCH|DELETE /admin/promotions`.
+## Panel administrativo
+`admin-api.js` autentica con `POST /api/admin/login`, valida sesión con `GET /api/admin/me` y usa estas rutas protegidas:
+- `GET|POST /api/admin/products`, `PATCH|DELETE /api/admin/products/:id`.
+- `GET|POST /api/admin/categories`, `DELETE /api/admin/categories/:id`.
+- `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/status`.
+- `GET /api/admin/reviews`, `PATCH|DELETE /api/admin/reviews/:id`.
+- `GET /api/admin/dashboard`.
 
-## Reglas de negocio
-1. El panel administrativo es el origen de gestión de catálogo, categorías, variantes, promociones y configuración.
-2. Cada variante tiene su propia galería; no reutilizar imágenes de otros productos ni duplicar URL dentro de una galería.
-3. La línea del carrito identifica producto + variante + URL elegida. Diferentes variantes o fotos son líneas separadas; misma combinación incrementa cantidad.
-4. El pedido guarda una copia de nombre, variedad, precio e imagen seleccionada para conservar el histórico.
-5. El cliente confirma recepción; solo entonces puede reseñar.
-6. Una reseña por línea comprada (índice único en `order_item_id`), estrellas 1–5 y comentario.
-7. Promedio calculado únicamente con reseñas publicadas y verificadas.
-8. No publicar productos sin imagen principal válida.
-9. No mostrar miniaturas rotas ni reemplazarlas con imágenes de otro producto.
-10. Los estados permitidos son pendiente, confirmado, preparando, en_camino, entregado y cancelado.
-11. Los importes se recalculan y validan en servidor; nunca confiar en el total enviado por el navegador.
-12. Proteger rutas admin con autenticación y autorización; validar entradas, limitar solicitudes y registrar cambios.
+El token se conserva en `sessionStorage`. Las rutas de configuración `GET|PATCH /api/admin/settings` existen en el backend, pero todavía no están expuestas en la interfaz administrativa revisada.
 
-## Estado y límites
-El frontend estático no puede proporcionar autenticación segura, base de datos compartida ni verificar pedidos entre dispositivos. El modo local sirve para desarrollo visual. El SQL está en `database/schema.sql`; implementa el contrato REST y configura HTTPS antes de operar con clientes reales. No almacenes contraseñas ni secretos en JavaScript del navegador.
+## Pedidos y carrito
+`checkout.js` envía el pedido a `POST /api/orders`. El servidor vuelve a consultar productos y precios, valida variantes e imágenes permitidas y guarda el pedido y sus líneas en PostgreSQL. El carrito permanece en el navegador; la copia de pedido en `localStorage` sirve al flujo local, no sustituye el registro del servidor.
+
+El cliente confirma recepción con `POST /api/orders/:id/customer-confirmation`. Las reseñas se registran en `POST /api/reviews` y solo se admiten para líneas de pedidos entregados, con token de confirmación.
+
+## Pagos Dodo
+El frontend crea primero el pedido y luego solicita `POST /api/checkout`. El backend crea una sesión con Dodo si las variables están configuradas y el pedido sigue pendiente. El webhook `POST /api/webhooks/dodo` verifica firma y antigüedad antes de actualizar el estado.
+
+Esta ruta está implementada en el código, pero debe validarse con la documentación y las credenciales vigentes de la cuenta Dodo: formato de firma, eventos reales, producto, moneda, importe, tasa de conversión y URL de retorno. No activar cobros reales antes de completar las pruebas.
+
+## Fotografías
+El backend valida que las imágenes sean URL HTTPS y guarda esas direcciones y galerías en PostgreSQL. Aún no existe carga de archivos ni almacenamiento de objetos integrado. Se necesita elegir un proveedor compatible con el modelo de distribución del producto y añadir sus credenciales de servidor; no guardar archivos en una carpeta efímera del hosting como solución de producción.
+
+## Límites y trabajo pendiente
+1. Integrar un proveedor de almacenamiento permanente de imágenes y una interfaz de carga en el panel.
+2. Revisar el modo de respaldo del catálogo para que una API caída no muestre productos de demostración en producción.
+3. Exponer la configuración del restaurante que ya tiene rutas backend.
+4. Verificar el flujo completo de pedidos y reseñas con PostgreSQL real.
+5. Verificar Dodo en modo de prueba y luego en producción.
+6. Ejecutar pruebas de escritorio, móvil, seguridad, restauración y despliegue limpio.
+
+No almacenar claves privadas en el frontend ni incluirlas en el ZIP distribuible.
