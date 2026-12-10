@@ -204,6 +204,19 @@ const year=document.getElementById("year");if(year)year.textContent=new Date().g
 window.addEventListener("storage",event=>{if(["sabor_products","sabor_categories","sabor_ads","sabor_settings"].includes(event.key)){products=read("sabor_products",seedProducts);categoriesSaved=read("sabor_categories",[]);ads=read("sabor_ads",ads);renderCategories();renderProducts();syncContactLinks();syncRestaurantBrand()}});
 const reservationForm=document.getElementById("reservationForm");if(reservationForm)reservationForm.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const msg="Hola, deseo solicitar una reserva. Nombre: "+d.name+". Teléfono: "+d.phone+". Fecha: "+d.date+". Hora: "+d.time+". Personas: "+d.people+".";window.open("https://wa.me/"+restaurantPhone()+"?text="+encodeURIComponent(msg),"_blank")};
 renderCategories();renderProducts();renderCart();syncContactLinks();syncRestaurantBrand();
+
+/* Si el backend está disponible, el catálogo central reemplaza los datos locales de muestra. */
+(async()=>{
+ try{
+  const [productResponse,categoryResponse]=await Promise.all([fetch("/api/products"),fetch("/api/categories")]);
+  if(!productResponse.ok||!categoryResponse.ok)return;
+  const [productData,categoryData]=await Promise.all([productResponse.json(),categoryResponse.json()]);
+  products=(productData.products||[]).map(p=>({...p,id:Number(p.id),price:Number(p.price),images:Array.isArray(p.images)?p.images:[],variants:Array.isArray(p.variants)?p.variants.map(v=>({...v,price:Number(v.price),image:Array.isArray(v.images)?v.images[0]:"",images:Array.isArray(v.images)?v.images.slice(1):[]})):[]}));
+  categoriesSaved=(categoryData.categories||[]).map(c=>c.name);
+  renderCategories();renderProducts();
+ }catch(error){console.info("Catálogo local temporal: API no disponible.",error)}
+})();
+
 // API de lectura para el módulo de checkout (mantiene el carrito privado).
 window.getCart = () => cart.map(item => ({...item}));
 // Vacía el carrito únicamente cuando el flujo de confirmación lo autoriza.
