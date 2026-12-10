@@ -66,16 +66,19 @@
     if(!form.reportValidity()) return null;
     if(!selectedPoint) {status("Selecciona el punto de entrega en el mapa.");return null;}
     const data=Object.fromEntries(new FormData(form));
-    const lines=(window.getCart?.()||[]).map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
-    const total=(window.cart||[]).reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
-    return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:(window.cart||[]).map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price)})),currency:"DOP",total,lines};
+    const cartItems=window.getCart?.()||[];
+    const lines=cartItems.map(x=>x.qty+" x "+x.name+" ("+(x.variant||"Normal")+") — RD$"+(Number(x.price)*x.qty).toLocaleString("es-DO")).join("\n");
+    const total=cartItems.reduce((sum,x)=>sum+Number(x.price)*x.qty,0);
+    return {customer:{name:data.name,email:data.email,phone:data.phone},delivery:{address:data.address,city:data.city,district:data.district,reference:data.reference,latitude:selectedPoint.lat,longitude:selectedPoint.lon},items:cartItems.map(x=>({productId:x.id,name:x.name,variant:x.variant||"Normal",quantity:x.qty,unitPrice:Number(x.price)})),currency:"DOP",total,lines};
   }
+  /* Pago en efectivo: después de validar la dirección, prepara el pedido en WhatsApp. */
   $("#whatsappCheckout")?.addEventListener("click",async()=>{
     const order=await getOrder(); if(!order)return;
     const d=order.delivery,c=order.customer;
-    const message="PEDIDO PARA ENTREGA\nCliente: "+c.name+"\nCorreo: "+c.email+"\nTeléfono: "+c.phone+"\nDirección: "+d.address+", "+d.district+", "+d.city+"\nReferencia: "+(d.reference||"N/A")+"\nMapa: https://www.google.com/maps?q="+d.latitude+","+d.longitude+"\n\n"+order.lines+"\nTOTAL: RD$"+order.total.toLocaleString("es-DO");
+    const message="PEDIDO CON PAGO EN EFECTIVO AL RECIBIR\nCliente: "+c.name+"\nCorreo: "+c.email+"\nTeléfono: "+c.phone+"\nDirección: "+d.address+", "+d.district+", "+d.city+"\nReferencia: "+(d.reference||"N/A")+"\nMapa: https://www.google.com/maps?q="+d.latitude+","+d.longitude+"\n\n"+order.lines+"\nTOTAL: RD$"+order.total.toLocaleString("es-DO");
     window.open("https://wa.me/"+String((JSON.parse(localStorage.getItem("sabor_settings")||"{}").phone)||"18090000000").replace(/\D/g,"")+"?text="+encodeURIComponent(message),"_blank","noopener");
   });
+  /* Pago con tarjeta: después de validar la dirección, solicita el checkout seguro de Dodo Payments. */
   $("#dodoCheckout")?.addEventListener("click",async()=>{
     const order=await getOrder(); if(!order)return;
     try{

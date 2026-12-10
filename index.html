@@ -30,7 +30,35 @@
 <section class="contact-section section-wrap" id="contacto"><div><span class="eyebrow">ESTAMOS PARA TI</span><h2>¿Hablamos?</h2><p>Estamos listos para ayudarte con tu pedido o reserva.</p></div><div class="contact-actions"><a class="btn btn-primary" id="whatsappLink" href="https://wa.me/18090000000" target="_blank" rel="noopener">WhatsApp ↗</a><a class="btn btn-outline" href="mailto:hola@turestaurante.com">Enviar correo</a></div></section>
 </main>
 <footer><a class="brand footer-brand" href="#"><span class="brand-mark" id="footerBrandMark">S</span><img class="brand-logo" id="footerBrandLogo" alt="Logo del restaurante"><span><b id="footerBrandName">Sabor &amp; Brasa</b><small>COCINA CON PASIÓN</small></span></a><p>© <span id="year"></span> <span id="footerCopyrightName">Sabor &amp; Brasa</span>. Todos los derechos reservados.</p><a href="admin.html">Administración</a></footer>
-<div class="drawer-backdrop" id="drawerBackdrop"></div><aside class="cart-drawer" id="cartDrawer"><div class="drawer-head"><h3>Tu pedido</h3><button id="closeCart" aria-label="Cerrar">✕</button></div><div id="cartItems" class="cart-items"></div><div class="cart-total"><span>Total</span><b id="cartTotal">RD$0</b></div><button class="btn btn-primary full" id="checkoutButton">Enviar pedido por WhatsApp</button></aside>
+<div class="drawer-backdrop" id="drawerBackdrop"></div><aside class="cart-drawer" id="cartDrawer"><div class="drawer-head"><h3>Tu pedido</h3><button id="closeCart" aria-label="Cerrar">✕</button></div><div id="cartItems" class="cart-items"></div>
+<section id="deliveryCheckout" class="delivery-checkout" hidden aria-labelledby="deliveryTitle">
+  <h4 id="deliveryTitle">📍 Coloca tu dirección de entrega</h4>
+  <p>Completa tus datos y confirma el lugar exacto en el mapa. Puedes usar el GPS o buscar y mover el marcador manualmente.</p>
+  <form id="deliveryForm">
+    <label>Nombre completo<input name="name" autocomplete="name" required minlength="3" placeholder="Nombre y apellido"></label>
+    <div class="form-row">
+      <label>Correo electrónico<input name="email" type="email" autocomplete="email" required placeholder="nombre@correo.com"></label>
+      <label>Teléfono<input name="phone" type="tel" autocomplete="tel" required pattern="[+0-9() -]{8,20}" minlength="8" placeholder="+1 809 000 0000"></label>
+    </div>
+    <label>Calle y número<input name="address" autocomplete="street-address" required minlength="5" placeholder="Calle, número de casa o edificio"></label>
+    <div class="form-row">
+      <label>Sector<input name="district" required minlength="2" placeholder="Sector o barrio"></label>
+      <label>Ciudad<input name="city" required minlength="2" placeholder="Ciudad"></label>
+    </div>
+    <label>Referencia para encontrar la casa (opcional)<input name="reference" placeholder="Color de la casa, edificio, punto cercano..."></label>
+    <input type="hidden" name="latitude"><input type="hidden" name="longitude">
+    <div class="map-actions">
+      <button class="btn btn-outline" id="detectLocation" type="button">◎ Usar mi ubicación GPS</button>
+      <button class="btn btn-outline" id="searchAddress" type="button">⌕ Buscar dirección escrita</button>
+    </div>
+    <div id="deliveryMap" role="application" aria-label="Mapa para seleccionar el punto de entrega"></div>
+    <small id="mapStatus" aria-live="polite">Mueve el mapa y toca el lugar de entrega, o permite detectar tu ubicación.</small>
+    <div class="checkout-actions">
+      <button class="btn btn-primary" id="whatsappCheckout" type="button">Pago en efectivo</button>
+      <button class="btn btn-outline" id="dodoCheckout" type="button">Pago con tarjeta</button>
+    </div>
+  </form>
+</section>\n<div class="cart-total"><span>Total</span><b id="cartTotal">RD$0</b></div><button class="btn btn-outline full" id="checkoutButton" type="button">Coloca tu dirección ↓</button></aside>
 <a class="floating-whatsapp" id="floatingWhatsapp" href="https://wa.me/18090000000" target="_blank" rel="noopener" aria-label="Contactar por WhatsApp">◉</a>
 <script src="app.js"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
