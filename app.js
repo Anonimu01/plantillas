@@ -49,7 +49,7 @@ function productImages(p){
   const category=String(p.category||"");
   const key=Object.keys(galleryPhotos).find(k=>category.toLowerCase().includes(k.toLowerCase()))||"Platos fuertes";
   const defaults=galleryPhotos[key].filter(id=>!id.includes("placeholder")).map(photoUrl);
-  const supplied=[...(Array.isArray(p.images)?p.images:[]),p.image].filter(u=>typeof u==="string"&&/^https?:\\/\\//i.test(u));
+  const supplied=[...(Array.isArray(p.images)?p.images:[]),p.image].filter(u=>typeof u==="string"&&/^https?:\/\//i.test(u));
   const unique=[...new Set([...supplied,...defaults])];
   return unique.slice(0,6);
 }
