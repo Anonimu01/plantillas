@@ -13,7 +13,7 @@ Plantilla responsive de restaurante inspirada en una experiencia visual tipo San
 - Diseño adaptable a escritorio, tablet y móvil.
 
 ## Ejecutar
-Abre `index.html` en un navegador o sirve la carpeta con cualquier servidor estático.
+Para desarrollo visual, abre `index.html` o sirve la carpeta con un servidor estático. Para usar la API y los pedidos compartidos, instala y ejecuta el backend siguiendo `BACKEND-SETUP.md`.
 
 ## Configuración obligatoria antes de publicar
 1. Cambia el teléfono de WhatsApp de ejemplo `18090000000` por el número real del restaurante, con código de país y sin símbolos.
@@ -29,7 +29,7 @@ El panel usa `localStorage`: los datos se guardan únicamente en el navegador y 
 - El mensaje de WhatsApp incluye un enlace individual para que el cliente confirme la recepción después de recibir el pedido.
 - Tras confirmar, el cliente puede calificar cada producto; las reseñas quedan pendientes de moderación y solo las publicadas aparecen en las tarjetas.
 - La página `confirmar-pedido.html` necesita el mismo navegador/origen donde se creó el pedido mientras no exista API compartida.
-- Para producción, implementa el contrato de `BACKEND-INTEGRATION.md` y aplica las restricciones de `database/schema.sql`. El navegador no puede verificar compras ni proteger el estado de entrega por sí solo.
+- El backend inicial está en `server/index.js`; consulta `BACKEND-SETUP.md`. Ejecuta `database/schema.sql` y luego `database/backend-migration.sql`. El navegador no debe verificar compras ni proteger el estado de entrega por sí solo.
 
 ## Personalización
 - Colores y temas: variables CSS al inicio de `styles.css`.
