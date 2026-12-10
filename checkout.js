@@ -18,11 +18,23 @@
     });
     status(label);
   };
+  let gpsWatchId = null;
   const initMap = () => {
     if (map || !window.L) return;
-    map=L.map("deliveryMap").setView([18.5,-69.98],11);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
-    map.on("click",e=>setPoint(e.latlng.lat,e.latlng.lng,17,"Punto elegido manualmente. Escribe y confirma la dirección completa."));
+    map=L.map("deliveryMap",{zoomControl:true,preferCanvas:true}).setView([18.5,-69.98],13);
+    const streets=L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{
+      maxZoom:19,attribution:"© OpenStreetMap contributors"
+    });
+    const detailed=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
+      maxZoom:20,attribution:"© OpenStreetMap © CARTO"
+    });
+    const satellite=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{
+      maxZoom:19,attribution:"Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics"
+    });
+    detailed.addTo(map);
+    L.control.layers({"Mapa detallado":detailed,"Calles":streets,"Satélite":satellite},null,{collapsed:false,position:"topright"}).addTo(map);
+    L.control.scale({metric:true,imperial:false}).addTo(map);
+    map.on("click",e=>setPoint(e.latlng.lat,e.latlng.lng,18,"Punto elegido manualmente. Comprueba que el marcador esté exactamente en la entrada."));
     setTimeout(()=>map.invalidateSize(),150);
   };
   const geocode = async (query) => {
@@ -42,9 +54,26 @@
     if(!navigator.geolocation){status("Este navegador no permite detectar la ubicación.");return;}
     status("Solicitando permiso de ubicación al dispositivo…");
     navigator.geolocation.getCurrentPosition(pos=>{
-      setPoint(pos.coords.latitude,pos.coords.longitude,18,"Ubicación detectada. La precisión estimada es de ±"+Math.round(pos.coords.accuracy)+" metros; mueve el marcador si hace falta.");
+      setPoint(pos.coords.latitude,pos.coords.longitude,19,"Ubicación detectada. Precisión estimada: ±"+Math.round(pos.coords.accuracy)+" m. Puedes cambiar a satélite y ajustar el marcador.");
       geocodeReverse(pos.coords.latitude,pos.coords.longitude);
-    },err=>status(err.code===1?"No diste permiso. Escribe la dirección y selecciona el punto manualmente.":"No se pudo obtener la ubicación. Selecciona el punto manualmente."),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    },err=>status(err.code===1?"No diste permiso. Escribe la dirección y selecciona el punto manualmente.":"No se pudo obtener la ubicación. Selecciona el punto manualmente."),{enableHighAccuracy:true,timeout:20000,maximumAge:0});
+  });
+  $("#liveLocation")?.addEventListener("click",()=>{
+    if(!navigator.geolocation){status("Este navegador no permite detectar la ubicación.");return;}
+    if(gpsWatchId!==null){
+      navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;
+      $("#liveLocation").textContent="◎ Seguir mi ubicación en vivo";
+      status("Seguimiento GPS detenido. El marcador queda donde lo dejaste.");return;
+    }
+    status("Activando seguimiento GPS en tiempo real. Mantén el permiso de ubicación habilitado.");
+    gpsWatchId=navigator.geolocation.watchPosition(pos=>{
+      setPoint(pos.coords.latitude,pos.coords.longitude,Math.max(map?.getZoom()||17,18),"Ubicación actualizada en vivo · precisión estimada ±"+Math.round(pos.coords.accuracy)+" m.");
+    },err=>{
+      status(err.code===1?"Permiso GPS denegado. Puedes elegir el punto manualmente.":"Se perdió la señal GPS. Puedes seguir usando el mapa manualmente.");
+      if(gpsWatchId!==null){navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;}
+      $("#liveLocation").textContent="◎ Seguir mi ubicación en vivo";
+    },{enableHighAccuracy:true,maximumAge:1000,timeout:20000});
+    $("#liveLocation").textContent="Detener seguimiento GPS";
   });
   async function geocodeReverse(lat,lon){
     try{
