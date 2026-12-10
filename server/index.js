@@ -168,7 +168,8 @@ app.post("/api/orders/:id/customer-confirmation", asyncRoute(async(req,res)=>{
   const token=z.string().min(32).max(200).parse(req.body.confirmationToken);
   const result=await pool.query("UPDATE orders SET status='entregado',customer_confirmed_at=now(),updated_at=now() WHERE public_id=$1 AND confirmation_token_hash=$2 AND status<>'cancelado' RETURNING public_id,status,customer_confirmed_at",[req.params.id,sha256(token)]);
   if(!result.rowCount)return res.status(404).json({message:"Pedido o token inválido."});
-  res.json({order:result.rows[0]});
+  const items=await pool.query("SELECT id AS \"orderItemId\",product_id AS \"productId\",product_name AS name,variant_name AS variant FROM order_items WHERE order_id=(SELECT id FROM orders WHERE public_id=$1)",[req.params.id]);
+  res.json({order:{...result.rows[0],items:items.rows}});
 }));
 app.post("/api/reviews", asyncRoute(async(req,res)=>{
   const data=z.object({orderId:z.string().min(5).max(40),confirmationToken:z.string().min(32).max(200),orderItemId:idSchema,rating:z.coerce.number().int().min(1).max(5),comment:z.string().trim().min(5).max(1000)}).parse(req.body);
