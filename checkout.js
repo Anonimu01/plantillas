@@ -20,8 +20,20 @@
   };
   const initMap = () => {
     if (map || !window.L) return;
-    map=L.map("deliveryMap").setView([18.5,-69.98],11);
-    L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);
+    map=L.map("deliveryMap",{zoomControl:true}).setView([18.5,-69.98],11);
+    const streetMap=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
+      maxZoom:20,
+      attribution:"© OpenStreetMap contributors © CARTO"
+    });
+    const satelliteMap=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{
+      maxZoom:19,
+      attribution:"Tiles © Esri — Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community"
+    });
+    streetMap.addTo(map);
+    L.control.layers({"Mapa":streetMap,"Satélite":satelliteMap},null,{collapsed:false,position:"topright"}).addTo(map);
+    map.on("baselayerchange",event=>{
+      status(event.name==="Satélite"?"Vista satelital activada. Acerca el mapa y selecciona o ajusta el punto de entrega.":"Vista de mapa activada. Acerca el mapa y selecciona o ajusta el punto de entrega.");
+    });
     map.on("click",e=>setPoint(e.latlng.lat,e.latlng.lng,17,"Punto elegido manualmente. Escribe y confirma la dirección completa."));
     setTimeout(()=>map.invalidateSize(),150);
   };
