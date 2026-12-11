@@ -22,7 +22,7 @@
     if (map) return;
     if (!window.L) { status("No se pudo cargar Leaflet. Comprueba la conexión a Internet y recarga la página."); return; }
     map=L.map("deliveryMap",{zoomControl:true}).setView([18.5,-69.98],11);
-    const streetMap=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
+    const streetMap=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{
       maxZoom:20,
       attribution:"© OpenStreetMap contributors © CARTO"
     });
