@@ -3,7 +3,7 @@
   const section = $("#deliveryCheckout");
   const form = $("#deliveryForm");
   if (!section || !form) return;
-  let map, marker, selectedPoint = null;
+  let map, marker, accuracyCircle, selectedPoint = null, gpsWatchId = null, firstLiveFix = true;
   const status = (message) => { const el=$("#mapStatus"); if(el) el.textContent=message; };
   const setPoint = (lat, lon, zoom=17, label="Punto seleccionado en el mapa.") => {
     selectedPoint = {lat:Number(lat), lon:Number(lon)};
@@ -19,7 +19,8 @@
     status(label);
   };
   const initMap = () => {
-    if (map || !window.L) return;
+    if (map) return;
+    if (!window.L) { status("No se pudo cargar Leaflet. Comprueba la conexión a Internet y recarga la página."); return; }
     map=L.map("deliveryMap",{zoomControl:true}).setView([18.5,-69.98],11);
     const streetMap=L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{
       maxZoom:20,
@@ -51,12 +52,39 @@
     section.scrollIntoView({behavior:"smooth",block:"nearest"});
   });
   $("#detectLocation")?.addEventListener("click",()=>{
+    const button=$("#detectLocation");
+    if(gpsWatchId!==null){
+      navigator.geolocation.clearWatch(gpsWatchId); gpsWatchId=null; firstLiveFix=true;
+      button.textContent="◎ Activar ubicación en tiempo real";
+      status("Seguimiento GPS detenido. Puedes mover el marcador manualmente.");
+      return;
+    }
     if(!navigator.geolocation){status("Este navegador no permite detectar la ubicación.");return;}
-    status("Solicitando permiso de ubicación al dispositivo…");
-    navigator.geolocation.getCurrentPosition(pos=>{
-      setPoint(pos.coords.latitude,pos.coords.longitude,18,"Ubicación detectada. La precisión estimada es de ±"+Math.round(pos.coords.accuracy)+" metros; mueve el marcador si hace falta.");
-      geocodeReverse(pos.coords.latitude,pos.coords.longitude);
-    },err=>status(err.code===1?"No diste permiso. Escribe la dirección y selecciona el punto manualmente.":"No se pudo obtener la ubicación. Selecciona el punto manualmente."),{enableHighAccuracy:true,timeout:15000,maximumAge:0});
+    if(!window.isSecureContext){status("La ubicación GPS requiere abrir la página mediante HTTPS.");return;}
+    firstLiveFix=true; button.textContent="Detener ubicación en tiempo real";
+    status("Solicitando permiso GPS. Permite el acceso a la ubicación del dispositivo…");
+    gpsWatchId=navigator.geolocation.watchPosition(pos=>{
+      const {latitude,longitude,accuracy}=pos.coords;
+      selectedPoint={lat:Number(latitude),lon:Number(longitude)};
+      form.elements.latitude.value=selectedPoint.lat.toFixed(7);
+      form.elements.longitude.value=selectedPoint.lon.toFixed(7);
+      if(firstLiveFix){setPoint(latitude,longitude,18,"Ubicación GPS en tiempo real activada.");firstLiveFix=false;}
+      else{
+        if(marker) marker.setLatLng([latitude,longitude]);
+        else marker=L.marker([latitude,longitude],{draggable:true}).addTo(map);
+        marker.off("dragend").on("dragend",e=>{const p=e.target.getLatLng();selectedPoint={lat:p.lat,lon:p.lng};form.elements.latitude.value=p.lat.toFixed(7);form.elements.longitude.value=p.lng.toFixed(7);status("Punto de entrega ajustado manualmente.");});
+      }
+      if(map && window.L.circle){
+        if(accuracyCircle) accuracyCircle.setLatLng([latitude,longitude]).setRadius(accuracy);
+        else accuracyCircle=L.circle([latitude,longitude],{radius:accuracy,color:"#2563eb",fillOpacity:0.08,weight:1}).addTo(map);
+      }
+      status("GPS activo: ubicación actualizada. Precisión aproximada ±"+Math.round(accuracy)+" m. Puedes acercar, alejar y mover el mapa.");
+      if(firstLiveFix===false && !window.__saborReverseDone){window.__saborReverseDone=true;geocodeReverse(latitude,longitude);}
+    },err=>{
+      navigator.geolocation.clearWatch(gpsWatchId);gpsWatchId=null;button.textContent="◎ Activar ubicación en tiempo real";
+      const msg=err.code===1?"No diste permiso de ubicación. Puedes seleccionar el punto manualmente.":err.code===2?"No se pudo determinar la ubicación. Comprueba el GPS del dispositivo.":"Se agotó el tiempo para obtener GPS. Inténtalo de nuevo.";
+      status(msg);
+    },{enableHighAccuracy:true,timeout:20000,maximumAge:2000});
   });
   async function geocodeReverse(lat,lon){
     try{
