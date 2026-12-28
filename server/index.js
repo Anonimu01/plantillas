@@ -285,7 +285,9 @@ app.post("/api/webhooks/dodo",asyncRoute(async(req,res)=>{
   res.json({received:true});
 }));
 
-// Serve the existing static storefront from the repository root.
+// Entry point: open the administrative panel first; keep the public storefront available separately.
+app.get("/", (_req,res) => res.sendFile(path.resolve(__dirname, "..", "admin.html")));
+app.get("/catalogo", (_req,res) => res.sendFile(path.resolve(__dirname, "..", "index.html")));
 app.use(express.static(path.resolve(__dirname, ".."), { extensions:["html"] }));
 app.use((err,req,res,_next)=>{
   const status=err.status || (err.name==="ZodError"?400:500);
