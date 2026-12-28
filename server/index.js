@@ -111,16 +111,16 @@ app.post("/api/admin/login", adminLimiter, asyncRoute(async (req,res) => {
 app.get("/api/admin/me", auth, (req,res) => res.json({ user:{ id:req.admin.sub,email:req.admin.email,role:req.admin.role } }));
 
 // Public catalog: only active products with a valid main image are returned.
-app.get("/api/products", asyncRoute(async (_req,res) => {
+app.get("/api/products", asyncRoute(async (req,res) => {
   const { rows }=await pool.query(`SELECT p.id,p.name,p.description,p.price,p.main_image AS image,p.category_id,c.name AS category,p.active,
     COALESCE((SELECT json_agg(json_build_object('id',v.id,'name',v.name,'price',v.price,'images',
       COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.variant_id=v.id), '[]'::json))) FROM product_variants v WHERE v.product_id=p.id AND v.active),'[]'::json) AS variants,
     COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.product_id=p.id AND i.variant_id IS NULL),'[]'::json) AS images
-    FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.active=true AND p.main_image LIKE 'https://%' ORDER BY p.id DESC`);
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.active=true AND p.business_id=(SELECT id FROM businesses WHERE slug=COALESCE(NULLIF($1,''),'principal') AND active=true) AND p.main_image LIKE 'https://%' ORDER BY p.id DESC`,[String(req.query.business||"").toLowerCase()]);
   res.json({ products:rows });
 }));
-app.get("/api/categories", asyncRoute(async (_req,res) => {
-  const { rows }=await pool.query("SELECT id,name,sort_order AS \"sortOrder\" FROM categories WHERE active=true ORDER BY sort_order,name");
+app.get("/api/categories", asyncRoute(async (req,res) => {
+  const { rows }=await pool.query("SELECT id,name,sort_order AS \"sortOrder\" FROM categories WHERE active=true AND business_id=(SELECT id FROM businesses WHERE slug=COALESCE(NULLIF($1,''),'principal') AND active=true) ORDER BY sort_order,name",[String(req.query.business||"").toLowerCase()]);
   res.json({ categories:rows });
 }));
 app.get("/api/products/:id/reviews", asyncRoute(async (req,res) => {
@@ -131,14 +131,14 @@ app.get("/api/products/:id/reviews", asyncRoute(async (req,res) => {
 }));
 
 // Admin-only catalog management.
-app.get("/api/admin/products", auth, asyncRoute(async (_req,res) => {
+app.get("/api/admin/products", auth, asyncRoute(async (req,res) => {
   const { rows }=await pool.query(`SELECT p.id,p.name,p.description,p.price,p.main_image AS image,p.active,c.name AS category,
     COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.product_id=p.id AND i.variant_id IS NULL),'[]'::json) AS images,
     COALESCE((SELECT json_agg(json_build_object('id',v.id,'name',v.name,'price',v.price,'image',(
       SELECT i.image_url FROM product_images i WHERE i.variant_id=v.id ORDER BY i.is_primary DESC,i.position LIMIT 1),
       'images',COALESCE((SELECT json_agg(i.image_url ORDER BY i.position) FROM product_images i WHERE i.variant_id=v.id),'[]'::json)))
       FROM product_variants v WHERE v.product_id=p.id AND v.active),'[]'::json) AS variants
-    FROM products p LEFT JOIN categories c ON c.id=p.category_id ORDER BY p.id DESC`);
+    FROM products p LEFT JOIN categories c ON c.id=p.category_id WHERE p.business_id=$1 ORDER BY p.id DESC`,[req.admin.businessId]);
   res.json({ products:rows });
 }));
 app.post("/api/admin/products", auth, asyncRoute(async (req,res) => {
@@ -146,8 +146,8 @@ app.post("/api/admin/products", auth, asyncRoute(async (req,res) => {
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
-    const cat=await client.query("INSERT INTO categories(name) VALUES($1) ON CONFLICT(name) DO UPDATE SET active=true RETURNING id",[p.category]);
-    const created=await client.query("INSERT INTO products(category_id,name,description,price,main_image) VALUES($1,$2,$3,$4,$5) RETURNING *",[cat.rows[0].id,p.name,p.description,p.price,p.image]);
+    const cat=await client.query("INSERT INTO categories(business_id,name) VALUES($1,$2) ON CONFLICT (business_id,lower(name)) DO UPDATE SET active=true RETURNING id",[req.admin.businessId,p.category]);
+    const created=await client.query("INSERT INTO products(business_id,category_id,name,description,price,main_image) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",[req.admin.businessId,cat.rows[0].id,p.name,p.description,p.price,p.image]);
     for(const [i,url] of [...new Set([p.image,...p.images])].entries()) await client.query("INSERT INTO product_images(product_id,image_url,position,is_primary) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[created.rows[0].id,url,i,i===0]);
     for(const v of p.variants) {
       const vr=await client.query("INSERT INTO product_variants(product_id,name,price) VALUES($1,$2,$3) RETURNING id",[created.rows[0].id,v.name,v.price]);
@@ -161,13 +161,13 @@ app.patch("/api/admin/products/:id", auth, asyncRoute(async (req,res) => {
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
-    const old=await client.query("SELECT * FROM products WHERE id=$1 FOR UPDATE",[id]);
+    const old=await client.query("SELECT * FROM products WHERE id=$1 AND business_id=$2 FOR UPDATE",[id,req.admin.businessId]);
     if(!old.rowCount){await client.query("ROLLBACK");return res.status(404).json({message:"Producto no encontrado."});}
     const categoryName=p.category;
     let categoryId=old.rows[0].category_id;
-    if(categoryName){const c=await client.query("INSERT INTO categories(name) VALUES($1) ON CONFLICT(name) DO UPDATE SET active=true RETURNING id",[categoryName]);categoryId=c.rows[0].id;}
+    if(categoryName){const c=await client.query("INSERT INTO categories(business_id,name) VALUES($1,$2) ON CONFLICT (business_id,lower(name)) DO UPDATE SET active=true RETURNING id",[req.admin.businessId,categoryName]);categoryId=c.rows[0].id;}
     const next={name:p.name??old.rows[0].name,description:p.description??old.rows[0].description,price:p.price??old.rows[0].price,image:p.image??old.rows[0].main_image};
-    await client.query("UPDATE products SET category_id=$1,name=$2,description=$3,price=$4,main_image=$5,updated_at=now() WHERE id=$6",[categoryId,next.name,next.description,next.price,next.image,id]);
+    await client.query("UPDATE products SET category_id=$1,name=$2,description=$3,price=$4,main_image=$5,updated_at=now() WHERE id=$6 AND business_id=$7",[categoryId,next.name,next.description,next.price,next.image,id,req.admin.businessId]);
     if(p.images!==undefined || p.image!==undefined){
       await client.query("DELETE FROM product_images WHERE product_id=$1 AND variant_id IS NULL",[id]);
       for(const [i,url] of [...new Set([next.image,...(p.images||[])])].entries()) await client.query("INSERT INTO product_images(product_id,image_url,position,is_primary) VALUES($1,$2,$3,$4)",[id,url,i,i===0]);
@@ -182,11 +182,11 @@ app.patch("/api/admin/products/:id", auth, asyncRoute(async (req,res) => {
     await client.query("COMMIT");res.json({product:{id,...next,category:categoryName}});
   } catch(e){await client.query("ROLLBACK");throw e;} finally{client.release();}
 }));
-app.delete("/api/admin/products/:id", auth, asyncRoute(async (req,res) => { const id=idSchema.parse(req.params.id); const r=await pool.query("UPDATE products SET active=false,updated_at=now() WHERE id=$1",[id]); if(!r.rowCount)return res.status(404).json({message:"Producto no encontrado."});res.status(204).end(); }));
-app.get("/api/admin/categories", auth, asyncRoute(async (_req,res)=>{const {rows}=await pool.query("SELECT * FROM categories ORDER BY sort_order,name");res.json({categories:rows});}));
-app.post("/api/admin/categories", auth, asyncRoute(async(req,res)=>{const c=categorySchema.parse(req.body);const {rows}=await pool.query("INSERT INTO categories(name,sort_order) VALUES($1,$2) RETURNING *",[c.name,c.sortOrder]);res.status(201).json({category:rows[0]});}));
-app.patch("/api/admin/categories/:id", auth, asyncRoute(async(req,res)=>{const id=idSchema.parse(req.params.id),c=categorySchema.partial().parse(req.body);const {rows}=await pool.query("UPDATE categories SET name=COALESCE($1,name),sort_order=COALESCE($2,sort_order) WHERE id=$3 RETURNING *",[c.name??null,c.sortOrder??null,id]);if(!rows.length)return res.status(404).json({message:"Categoría no encontrada."});res.json({category:rows[0]});}));
-app.delete("/api/admin/categories/:id", auth, asyncRoute(async(req,res)=>{const id=idSchema.parse(req.params.id);const {rows}=await pool.query("UPDATE categories SET active=false WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM products WHERE category_id=$1 AND active=true) RETURNING id",[id]);if(!rows.length)return res.status(409).json({message:"Categoría inexistente o todavía tiene productos activos."});res.status(204).end();}));
+app.delete("/api/admin/products/:id", auth, asyncRoute(async (req,res) => { const id=idSchema.parse(req.params.id); const r=await pool.query("UPDATE products SET active=false,updated_at=now() WHERE id=$1 AND business_id=$2",[id,req.admin.businessId]); if(!r.rowCount)return res.status(404).json({message:"Producto no encontrado."});res.status(204).end(); }));
+app.get("/api/admin/categories", auth, asyncRoute(async (req,res)=>{const {rows}=await pool.query("SELECT * FROM categories WHERE business_id=$1 ORDER BY sort_order,name",[req.admin.businessId]);res.json({categories:rows});}));
+app.post("/api/admin/categories", auth, asyncRoute(async(req,res)=>{const c=categorySchema.parse(req.body);const {rows}=await pool.query("INSERT INTO categories(business_id,name,sort_order) VALUES($1,$2,$3) RETURNING *",[req.admin.businessId,c.name,c.sortOrder]);res.status(201).json({category:rows[0]});}));
+app.patch("/api/admin/categories/:id", auth, asyncRoute(async(req,res)=>{const id=idSchema.parse(req.params.id),c=categorySchema.partial().parse(req.body);const {rows}=await pool.query("UPDATE categories SET name=COALESCE($1,name),sort_order=COALESCE($2,sort_order) WHERE id=$3 AND business_id=$4 RETURNING *",[c.name??null,c.sortOrder??null,id,req.admin.businessId]);if(!rows.length)return res.status(404).json({message:"Categoría no encontrada."});res.json({category:rows[0]});}));
+app.delete("/api/admin/categories/:id", auth, asyncRoute(async(req,res)=>{const id=idSchema.parse(req.params.id);const {rows}=await pool.query("UPDATE categories SET active=false WHERE id=$1 AND business_id=$2 AND NOT EXISTS(SELECT 1 FROM products WHERE category_id=$1 AND business_id=$2 AND active=true) RETURNING id",[id,req.admin.businessId]);if(!rows.length)return res.status(409).json({message:"Categoría inexistente o todavía tiene productos activos."});res.status(204).end();}));
 
 // Server recalculates prices and persists a snapshot; client-supplied prices/totals are ignored.
 app.post("/api/orders", asyncRoute(async(req,res)=>{
