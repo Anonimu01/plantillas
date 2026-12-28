@@ -1,50 +1,120 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Administración | Sabor & Brasa</title><link rel="stylesheet" href="styles.css"></head>
-<body><header class="site-header"><button class="menu-toggle" id="adminMenuToggle" type="button" aria-label="Abrir menú administrativo" aria-expanded="false">☰</button><a class="brand" href="index.html"><span class="brand-mark" id="brandMark">S</span><img class="brand-logo" id="brandLogo" alt="Logo del restaurante"><span><b id="brandName">Sabor &amp; Brasa</b><small>PANEL ADMINISTRATIVO</small></span></a><nav class="main-nav admin-nav" id="adminMainNav"><a href="#menuAdmin">Menú</a><a href="#productAdmin">Productos</a><a href="#categoryAdmin">Categorías</a><a href="#adsAdmin">Anuncios</a></nav><div class="header-actions"><button class="icon-button" id="themeToggle" type="button" aria-label="Cambiar tema" title="Cambiar tema">☼</button><a class="btn btn-outline" href="index.html">← Ver tienda</a></div></header>
-<main class="section-wrap"><span class="eyebrow">GESTIÓN DEL RESTAURANTE</span><h1 style="font:700 42px 'Playfair Display'">Panel administrativo</h1><p style="color:var(--muted)">Desde aquí puedes cambiar el menú, las categorías, los productos y las promociones que aparecen en la página pública.</p>
-<div class="admin-grid">
-<section class="admin-card"><h2>Identidad del restaurante</h2><label>Nombre del restaurante<input id="restaurantName" placeholder="Nombre del restaurante"></label><label>Subir logo del restaurante<input id="restaurantLogoFile" type="file" accept="image/*"></label><img id="logoPreview" class="admin-logo-preview" alt="Vista previa del logo"><label>WhatsApp (código país + número)<input id="restaurantPhone" placeholder="18095551234"></label><button class="btn btn-primary" id="saveSettings">Guardar datos</button></section>
-<section class="admin-card" id="categoryAdmin"><h2>Menú y categorías</h2><p class="admin-help">Agrega las secciones que aparecerán como filtros del menú público.</p><form id="categoryForm"><label>Nombre de la categoría<input name="name" required placeholder="Ej. Desayunos, Almuerzos, Bebidas"></label><button class="btn btn-primary">Agregar categoría</button></form><div id="adminCategories"></div></section>
-<section class="admin-card" id="productAdmin"><h2 id="productFormTitle">Agregar producto</h2><form id="productForm"><input type="hidden" name="id" id="editingProductId"><label>Nombre<input name="name" required></label><label>Categoría<select name="category" id="productCategory" required></select></label><label>Precio (RD$)<input name="price" type="number" min="0" step="1" required></label><label>URL de imagen principal (opcional)<input name="image" type="url" placeholder="https://..."></label><label>Galería de imágenes (hasta 6 URL, una por línea)<textarea name="images" rows="3" placeholder="Foto 2: https://...&#10;Foto 3: https://...&#10;... hasta 6 fotos en total"></textarea></label><label>Variedades (agrega todas las que necesites; una por línea)<textarea name="variants" rows="9" placeholder="Personal | 350 | URL foto principal | URL foto 2 | URL foto 3&#10;Mediana | 500 | URL foto principal | URL foto 2&#10;Familiar | 850"></textarea><small class="admin-help">Formato: Nombre | Precio | Foto principal | Fotos adicionales. Puedes agregar cualquier cantidad de variedades y de fotografías; las imágenes son opcionales. Deja vacíos los campos de fotos si todavía no tienes imágenes. Usa enlaces directos HTTPS y no repitas URL entre variedades.</small></label><label>O subir imagen<input id="productImageFile" type="file" accept="image/*"></label><label>Descripción<textarea name="description" rows="3"></textarea></label><label>Etiqueta opcional<input name="tag" placeholder="Favorito"></label><div class="form-row"><button class="btn btn-primary" id="productSubmitButton">Publicar producto</button><button class="btn btn-outline" id="cancelProductEdit" type="button" hidden>Cancelar edición</button></div></form></section>
-<section class="admin-card" id="menuAdmin"><h2>Productos del menú</h2><p class="admin-help">Estos productos provisionales ya aparecen en la tienda. Puedes eliminarlos y agregar los tuyos.</p><div id="adminProducts"></div></section>
-<section class="admin-card" id="adsAdmin"><h2>Crear anuncio / oferta</h2><form id="adForm"><label>Título<input name="title" required></label><label>Descripción<input name="text" required></label><label>Texto del botón<input name="button" value="Ver promoción"></label><button class="btn btn-primary">Agregar al carrusel</button></form><div id="adminAds"></div></section>
-</div></main>
-<script src="app.js"></script><script src="admin-operations.js"></script><script>
-const settings=JSON.parse(localStorage.getItem("sabor_settings")||'{"name":"Sabor & Brasa","phone":"18090000000"}');
-const phoneInput=document.getElementById("restaurantPhone"),nameInput=document.getElementById("restaurantName");
-phoneInput.value=settings.phone||"18090000000";nameInput.value=settings.name||"Sabor & Brasa";
-const logoFile=document.getElementById("restaurantLogoFile"),logoPreview=document.getElementById("logoPreview");
-if(settings.logo){logoPreview.src=settings.logo;logoPreview.hidden=false}else{logoPreview.hidden=true}
-logoFile.onchange=()=>{const file=logoFile.files[0];if(!file)return;if(!file.type.startsWith("image/")){alert("Selecciona un archivo de imagen.");logoFile.value="";return}if(file.size>1500000){alert("El logo debe pesar menos de 1.5 MB.");logoFile.value="";return}const reader=new FileReader();reader.onload=()=>{settings.logo=reader.result;logoPreview.src=settings.logo;logoPreview.hidden=false};reader.readAsDataURL(file)};
-document.getElementById("saveSettings").onclick=()=>{settings.name=nameInput.value.trim()||"Restaurante";settings.phone=phoneInput.value.replace(/\D/g,"")||"18090000000";localStorage.setItem("sabor_settings",JSON.stringify(settings));syncRestaurantBrand();syncContactLinks();alert("Identidad y datos guardados en este navegador.")};
-let adminProducts=JSON.parse(localStorage.getItem("sabor_products")||"null")||seedProducts;
-let adminCategories=JSON.parse(localStorage.getItem("sabor_categories")||"[]");
-function saveProducts(){localStorage.setItem("sabor_products",JSON.stringify(adminProducts))}
-function saveCategories(){localStorage.setItem("sabor_categories",JSON.stringify(adminCategories))}
-const productForm=document.getElementById("productForm"),imageFile=document.getElementById("productImageFile"),editingId=document.getElementById("editingProductId");
-function resetProductForm(){productForm.reset();editingId.value="";document.getElementById("productFormTitle").textContent="Agregar producto";document.getElementById("productSubmitButton").textContent="Publicar producto";document.getElementById("cancelProductEdit").hidden=true}
-function editProduct(id){const p=adminProducts.find(x=>String(x.id)===String(id));if(!p)return;editingId.value=p.id;productForm.elements.name.value=p.name;productForm.elements.category.value=p.category;productForm.elements.price.value=p.price;productForm.elements.image.value=p.image||"";productForm.elements.images.value=(p.images||[]).join("\n");productForm.elements.variants.value=(p.variants||[]).map(v=>[v.name,v.price,v.image||"",...(Array.isArray(v.images)?v.images:[])].join(" | ")).join("\n");productForm.elements.description.value=p.description||"";productForm.elements.tag.value=p.tag||"";document.getElementById("productFormTitle").textContent="Editar producto";document.getElementById("productSubmitButton").textContent="Guardar cambios";document.getElementById("cancelProductEdit").hidden=false;document.getElementById("productAdmin").scrollIntoView({behavior:"smooth",block:"start"})}
-function refreshAdmin(){
- const categories=[...new Set([...adminCategories,...adminProducts.map(p=>p.category)].filter(Boolean))];
- const selected=productForm.elements.category.value;
- document.getElementById("productCategory").innerHTML=categories.map(c=>'<option value="'+escapeHtml(c)+'">'+escapeHtml(c)+'</option>').join("");
- if(categories.includes(selected))productForm.elements.category.value=selected;
- document.getElementById("adminCategories").innerHTML=categories.map(c=>'<div class="admin-row"><span><b>'+escapeHtml(c)+'</b><small>Categoría del menú</small></span><button type="button" data-del-category="'+escapeHtml(c)+'">Eliminar</button></div>').join("");
- document.getElementById("adminProducts").innerHTML=adminProducts.map(x=>'<div class="admin-row"><span><b>'+escapeHtml(x.name)+'</b><small>'+escapeHtml(x.category)+' · RD$'+x.price+'</small></span><span class="admin-row-actions"><button type="button" data-edit-product="'+x.id+'">Editar</button><button type="button" data-del-product="'+x.id+'">Eliminar</button></span></div>').join("");
- const adsList=JSON.parse(localStorage.getItem("sabor_ads")||"null")||ads;
- document.getElementById("adminAds").innerHTML=adsList.map((x,i)=>'<div class="admin-row"><span><b>'+escapeHtml(x.title)+'</b><small>'+escapeHtml(x.text)+'</small></span><button type="button" data-del-ad="'+i+'">Eliminar</button></div>').join("");
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#17212b"><title>Panel administrativo | Sabor &amp; Brasa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<style>
+.admin-page{--adm-bg:#f4f6f8;--adm-panel:#fff;--adm-ink:#202a34;--adm-muted:#7b8792;--adm-line:#e6eaee;--adm-blue:#2563eb;--adm-navy:#17212b;background:var(--adm-bg);color:var(--adm-ink);font-family:"DM Sans",sans-serif;min-height:100vh}
+.admin-shell{min-height:100vh}.admin-sidebar{position:fixed;z-index:40;inset:0 auto 0 0;width:62px;background:var(--adm-navy);color:#d9e2eb;display:flex;flex-direction:column;align-items:stretch;transition:width .22s ease;overflow:hidden;box-shadow:2px 0 15px #17212b18}
+.admin-shell.sidebar-expanded .admin-sidebar{width:246px}
+.admin-menu-toggle{height:58px;min-height:58px;width:100%;display:flex;align-items:center;justify-content:flex-start;gap:15px;padding:0 18px;border:0;border-bottom:1px solid #ffffff1c;background:transparent;color:#fff;text-align:left}
+.admin-menu-toggle .admin-symbol{font-size:23px;width:25px;text-align:center}
+.admin-sidebar-brand{height:64px;display:flex;align-items:center;gap:12px;padding:0 17px;border-bottom:1px solid #ffffff12;white-space:nowrap}
+.admin-brand-mark{width:30px;height:30px;border-radius:9px;background:#d2f36b;color:#18220e;display:grid;place-items:center;font-weight:900}
+.admin-sidebar-brand span:last-child{font-weight:800;font-size:14px;opacity:0;transition:opacity .15s}
+.admin-shell.sidebar-expanded .admin-sidebar-brand span:last-child{opacity:1}
+.admin-sidebar nav{display:grid;gap:5px;padding:12px 8px;overflow-y:auto;flex:1}
+.admin-nav-button{height:44px;min-height:44px;width:100%;display:flex;align-items:center;gap:14px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:#b9c6d2;text-align:left;white-space:nowrap}
+.admin-nav-button:hover,.admin-nav-button.active{background:#ffffff16;color:#fff}
+.admin-nav-icon{width:20px;min-width:20px;text-align:center;font-size:19px;line-height:1}
+.admin-nav-label{opacity:0;visibility:hidden;transition:opacity .15s}
+.admin-shell.sidebar-expanded .admin-nav-label{opacity:1;visibility:visible}
+.admin-sidebar-bottom{border-top:1px solid #ffffff1c;padding:10px 8px}
+.admin-sidebar-bottom a{height:42px;display:flex;align-items:center;gap:14px;padding:0 14px;color:#d9e2eb;border-radius:9px;font-size:13px;white-space:nowrap}
+.admin-sidebar-bottom a:hover{background:#ffffff16}
+.admin-sidebar-bottom span:last-child{opacity:0}.admin-shell.sidebar-expanded .admin-sidebar-bottom span:last-child{opacity:1}
+.admin-main{margin-left:62px;min-width:0;transition:margin-left .22s ease}
+.admin-shell.sidebar-expanded .admin-main{margin-left:246px}
+.admin-topbar{height:70px;position:sticky;top:0;z-index:20;background:#ffffffed;backdrop-filter:blur(12px);border-bottom:1px solid var(--adm-line);display:flex;align-items:center;justify-content:space-between;padding:0 30px;gap:15px}
+.admin-topbar-title{font:800 15px Manrope,sans-serif;letter-spacing:-.2px}.admin-topbar-actions{display:flex;align-items:center;gap:10px}
+.admin-topbar-actions a,.admin-topbar-actions button{border:1px solid var(--adm-line);background:#fff;color:var(--adm-ink);border-radius:9px;padding:9px 12px;font-size:12px;font-weight:700}
+.admin-content{padding:30px;max-width:1400px;margin:0 auto}
+.admin-page-title{display:flex;align-items:flex-end;justify-content:space-between;gap:18px;margin:0 0 24px}
+.admin-page-title h1{font:800 clamp(24px,3vw,34px) Manrope,sans-serif;letter-spacing:-1px;margin:0 0 6px}
+.admin-page-title p{margin:0;color:var(--adm-muted);font-size:13px;line-height:1.6}
+.admin-card{background:var(--adm-panel);border:1px solid var(--adm-line);border-radius:15px;padding:22px;box-shadow:0 7px 24px #1b2b3a08;margin-bottom:18px}
+.admin-card h2,.admin-card h3{font:800 18px Manrope,sans-serif;margin:0 0 16px;letter-spacing:-.3px}
+.admin-card h3{font-size:15px}
+.admin-grid-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;margin-bottom:20px}
+.admin-stat{background:#fff;border:1px solid var(--adm-line);border-radius:14px;padding:18px}
+.admin-stat strong{display:block;font:800 27px Manrope,sans-serif;margin:8px 0 4px}
+.admin-stat span{font-size:12px;color:var(--adm-muted)}.admin-stat small{font-size:10px;color:var(--adm-muted)}
+.admin-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admin-field{display:grid;gap:7px;margin-bottom:14px;min-width:0}
+.admin-field label,.admin-label{font-weight:700;font-size:12px;color:#475569}
+.admin-field input,.admin-field select,.admin-field textarea,.admin-variant input,.admin-variant textarea{width:100%;padding:12px 13px;border:1px solid #dfe5eb;border-radius:9px;background:#fff;color:#202a34;outline:none;font:500 13px "DM Sans",sans-serif;min-width:0}
+.admin-field input:focus,.admin-field select:focus,.admin-field textarea:focus,.admin-variant input:focus,.admin-variant textarea:focus{border-color:#8bb2fc;box-shadow:0 0 0 3px #2563eb16}
+.admin-field textarea,.admin-variant textarea{resize:vertical;min-height:75px}
+.admin-field input[type=file],.admin-variant input[type=file]{padding:8px;background:#f8fafc}
+.admin-help{font-size:11px;color:var(--adm-muted);line-height:1.6}
+.admin-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.admin-btn{border:0;border-radius:9px;background:var(--adm-blue);color:white;padding:12px 16px;font-size:12px;font-weight:800;cursor:pointer}
+.admin-btn.secondary{background:#eef2f6;color:#334155}.admin-btn.danger{background:#fff0f0;color:#c24141}.admin-btn:disabled{opacity:.55;cursor:wait}
+.admin-product-list{display:grid;gap:9px}
+.admin-product-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;align-items:center;gap:13px;padding:11px 0;border-top:1px solid var(--adm-line)}
+.admin-product-row img{width:56px;height:56px;object-fit:cover;border-radius:9px;background:#eef2f5}
+.admin-product-row strong{font-size:13px}.admin-product-row small{display:block;color:var(--adm-muted);font-size:11px;margin-top:4px;line-height:1.5}
+.admin-row-actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.admin-row-actions button,.admin-row-actions select{border:1px solid var(--adm-line);background:#fff;padding:8px 10px;border-radius:8px;font-size:11px;font-weight:700;color:#334155}
+.admin-category-head{font:800 14px Manrope,sans-serif;margin:20px 0 7px;color:#35465a}
+.admin-variant{border:1px solid var(--adm-line);border-radius:12px;padding:15px;margin:12px 0;background:#fbfcfd}
+.admin-variant-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.admin-variant-head strong{font-size:13px}
+.admin-variant-grid{display:grid;grid-template-columns:1fr 170px;gap:12px}
+.admin-photo-block{border:1px dashed #cbd5e1;border-radius:11px;padding:14px;background:#fafcff;margin:14px 0}
+.admin-photo-block h3{margin-bottom:6px}
+.admin-color-row{display:flex;gap:12px;align-items:center}.admin-color-row input[type=color]{width:54px;height:43px;border:0;background:transparent;padding:0}
+.admin-status{font-size:12px;color:var(--adm-muted);margin-top:10px}.admin-empty{padding:28px 15px;text-align:center;color:var(--adm-muted);font-size:13px;border:1px dashed var(--adm-line);border-radius:12px}
+.admin-login-card{max-width:440px;margin:7vh auto;background:#fff;border:1px solid var(--adm-line);border-radius:18px;padding:28px;box-shadow:0 18px 55px #16243616}
+.admin-login-card h1{font:800 25px Manrope,sans-serif;margin:0 0 8px}.admin-login-card p{font-size:13px;color:var(--adm-muted);line-height:1.6}
+.admin-shell.login-mode .admin-sidebar,.admin-shell.login-mode .admin-topbar{display:none}
+.admin-shell.login-mode .admin-main,.admin-shell.login-mode.sidebar-expanded .admin-main{margin-left:0}
+.admin-sidebar-backdrop{display:none}
+.admin-page.dark-admin{--adm-bg:#151a20;--adm-panel:#202832;--adm-ink:#e6edf4;--adm-muted:#a4b0bc;--adm-line:#35414d}
+.admin-page.dark-admin .admin-topbar,.admin-page.dark-admin .admin-card,.admin-page.dark-admin .admin-stat,.admin-page.dark-admin .admin-login-card{background:#202832;color:#e6edf4;border-color:#35414d}
+.admin-page.dark-admin .admin-field input,.admin-page.dark-admin .admin-field select,.admin-page.dark-admin .admin-field textarea,.admin-page.dark-admin .admin-variant input,.admin-page.dark-admin .admin-variant textarea{background:#151a20;color:#e6edf4;border-color:#44515e}
+.admin-page.dark-admin .admin-label,.admin-page.dark-admin .admin-field label{color:#d2dbe4}
+@media(max-width:900px){.admin-grid-cards{grid-template-columns:repeat(2,minmax(0,1fr))}.admin-content{padding:22px}.admin-topbar{padding:0 20px}}
+@media(max-width:700px){
+ .admin-main,.admin-shell.sidebar-expanded .admin-main{margin-left:58px}
+ .admin-sidebar{width:58px}.admin-shell.sidebar-expanded .admin-sidebar{width:min(250px,82vw);box-shadow:8px 0 30px #0003}
+ .admin-sidebar-backdrop.open{display:block;position:fixed;z-index:35;inset:0;background:#11182770}
+ .admin-content{padding:18px 13px}.admin-topbar{height:62px;padding:0 12px}.admin-topbar-actions a{display:none}
+ .admin-page-title{display:block}.admin-page-title .admin-btn{margin-top:14px}
+ .admin-grid-cards{gap:8px}.admin-stat{padding:13px}.admin-stat strong{font-size:22px}
+ .admin-card{padding:16px}.admin-form-grid,.admin-variant-grid{grid-template-columns:1fr}
+ .admin-product-row{grid-template-columns:46px minmax(0,1fr)}.admin-product-row img{width:46px;height:46px}
+ .admin-row-actions{grid-column:2;justify-content:flex-start}
 }
-document.getElementById("adminProducts").addEventListener("click",e=>{const edit=e.target.closest("[data-edit-product]"),del=e.target.closest("[data-del-product]");if(edit)editProduct(edit.dataset.editProduct);if(del){adminProducts=adminProducts.filter(x=>String(x.id)!==del.dataset.delProduct);saveProducts();refreshAdmin();if(editingId.value===del.dataset.delProduct)resetProductForm()}});
-document.getElementById("adminCategories").addEventListener("click",e=>{const del=e.target.closest("[data-del-category]");if(!del)return;const category=del.dataset.delCategory;if(adminProducts.some(p=>p.category===category)){alert("No puedes eliminar una categoría que todavía tiene productos. Edita o elimina esos productos primero.");return}adminCategories=adminCategories.filter(x=>x!==category);saveCategories();refreshAdmin()});
-document.getElementById("adminAds").addEventListener("click",e=>{const del=e.target.closest("[data-del-ad]");if(!del)return;const list=JSON.parse(localStorage.getItem("sabor_ads")||"null")||ads;list.splice(Number(del.dataset.delAd),1);localStorage.setItem("sabor_ads",JSON.stringify(list));refreshAdmin()});
-document.getElementById("categoryForm").onsubmit=e=>{e.preventDefault();const name=new FormData(e.target).get("name").trim();if(name&&!([...adminCategories,...adminProducts.map(p=>p.category)].includes(name))){adminCategories.push(name);saveCategories()}e.target.reset();refreshAdmin()};
-productForm.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(productForm));const current=adminProducts.find(x=>String(x.id)===String(d.id));const save=image=>{const imageList=(d.images||"").split("\n").map(x=>x.trim()).filter(Boolean);const variantLines=(d.variants||"").split("\n").map(line=>line.trim()).filter(Boolean);const variantList=variantLines.map(line=>{const parts=line.split("|").map(x=>x.trim());return {name:parts[0]||"",price:Number(parts[1]||d.price),image:parts[2]||"",images:parts.slice(3).filter(Boolean)}});const allVariantUrls=variantList.flatMap(v=>[v.image,...v.images]).filter(Boolean);if(variantList.some(v=>!v.name||!Number.isFinite(v.price)||v.price<0||[v.image,...v.images].some(url=>!/^https:\/\//i.test(url)))){alert("Cada variedad necesita un nombre y un precio válido. Las fotos son opcionales, pero si agregas una URL debe comenzar con HTTPS.");return}if(new Set(allVariantUrls).size!==allVariantUrls.length){alert("No repitas ninguna URL de imagen entre variedades ni dentro de una misma galería.");return}const mainImage=image||(current&&current.image)||d.image||imageList[0]||"";const item={...d,id:current?current.id:Date.now(),price:Number(d.price),image:mainImage,images:[...new Set([mainImage,...imageList].filter(Boolean))],variants:variantList};if(current)adminProducts=adminProducts.map(x=>x.id===current.id?item:x);else adminProducts.push(item);saveProducts();resetProductForm();refreshAdmin()};const file=imageFile.files[0];if(file){if(!file.type.startsWith("image/")){alert("Selecciona un archivo de imagen.");return}if(file.size>1000000){alert("La imagen debe pesar menos de 1 MB para guardarse en este navegador.");return}const reader=new FileReader();reader.onload=()=>save(reader.result);reader.readAsDataURL(file)}else{if(!d.image&&!(current&&current.image)){alert("Agrega una URL o sube una imagen del producto.");return}save(d.image)}};
-document.getElementById("cancelProductEdit").onclick=resetProductForm;
-document.getElementById("adForm").onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));const list=JSON.parse(localStorage.getItem("sabor_ads")||"null")||ads;list.push(d);localStorage.setItem("sabor_ads",JSON.stringify(list));e.target.reset();refreshAdmin()};
-const adminMenu=document.getElementById("adminMenuToggle"),adminNav=document.getElementById("adminMainNav");
-adminMenu.onclick=()=>{const open=adminNav.classList.toggle("show");adminMenu.setAttribute("aria-expanded",String(open));adminMenu.textContent=open?"✕":"☰"};
-adminNav.querySelectorAll("a").forEach(a=>a.addEventListener("click",()=>{adminNav.classList.remove("show");adminMenu.setAttribute("aria-expanded","false");adminMenu.textContent="☰"}));
-refreshAdmin();
-</script><style>
-.admin-logo-preview{display:block;max-width:150px;max-height:90px;object-fit:contain;margin:12px 0}.admin-logo-preview[hidden]{display:none}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px}.admin-card{background:var(--surface);padding:24px;border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow)}.admin-card h2{font:700 22px 'Playfair Display';margin-top:0}.admin-card label{display:grid;gap:7px;font-size:12px;font-weight:700;margin:13px 0}.admin-card input,.admin-card textarea,.admin-card select{padding:12px;border:1px solid var(--line);border-radius:7px;background:var(--bg);color:var(--ink);width:100%}.admin-row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:12px}.admin-row small{display:block;color:var(--muted);margin-top:5px}.admin-row button{border:0;background:var(--soft);color:var(--accent);border-radius:6px;padding:7px 10px}.admin-help{font-size:12px;color:var(--muted);line-height:1.6}.admin-nav{display:flex}@media(max-width:900px){.admin-nav{display:none}}@media(max-width:700px){.admin-grid{grid-template-columns:1fr}}
-</style><script src="admin-api.js"></script></body></html>
+</style>
+</head>
+<body class="admin-page">
+<div class="admin-shell" id="adminShell">
+<aside class="admin-sidebar" id="adminSidebar" aria-label="Menú administrativo">
+<button class="admin-menu-toggle" id="adminMenuToggle" type="button" aria-expanded="false" aria-label="Abrir menú"><span class="admin-symbol">▣</span><span class="admin-nav-label">Menú de administración</span></button>
+<div class="admin-sidebar-brand"><span class="admin-brand-mark">S</span><span>Sabor &amp; Brasa</span></div>
+<nav id="adminNavigation">
+<button class="admin-nav-button active" type="button" data-view="overview"><span class="admin-nav-icon">⌂</span><span class="admin-nav-label">Resumen</span></button>
+<button class="admin-nav-button" type="button" data-view="products"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Productos</span></button>
+<button class="admin-nav-button" type="button" data-view="new-product"><span class="admin-nav-icon">＋</span><span class="admin-nav-label">Agregar producto</span></button>
+<button class="admin-nav-button" type="button" data-view="inventory"><span class="admin-nav-icon">▤</span><span class="admin-nav-label">Inventario e importación</span></button>
+<button class="admin-nav-button" type="button" data-view="categories"><span class="admin-nav-icon">◈</span><span class="admin-nav-label">Categorías</span></button>
+<button class="admin-nav-button" type="button" data-view="orders"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Pedidos</span></button>
+<button class="admin-nav-button" type="button" data-view="reviews"><span class="admin-nav-icon">☆</span><span class="admin-nav-label">Reseñas</span></button>
+<button class="admin-nav-button" type="button" data-view="employees"><span class="admin-nav-icon">♙</span><span class="admin-nav-label">Empleados y permisos</span></button>
+<button class="admin-nav-button" type="button" data-view="cash"><span class="admin-nav-icon">$</span><span class="admin-nav-label">Caja y cuadre</span></button>
+<button class="admin-nav-button" type="button" data-view="pos"><span class="admin-nav-icon">▣</span><span class="admin-nav-label">Caja / Facturación</span></button>
+<button class="admin-nav-button" type="button" data-view="storefront"><span class="admin-nav-icon">⚙</span><span class="admin-nav-label">Diseño de la tienda</span></button>
+</nav>
+<div class="admin-sidebar-bottom"><a href="index.html"><span class="admin-nav-icon">↗</span><span>Ver tienda pública</span></a></div>
+</aside>
+<div class="admin-sidebar-backdrop" id="adminSidebarBackdrop"></div>
+<div class="admin-main">
+<header class="admin-topbar"><div class="admin-topbar-title">PANEL ADMINISTRATIVO</div><div class="admin-topbar-actions"><a href="index.html" target="_blank" rel="noopener">Ver tienda ↗</a><button id="adminThemeToggle" type="button">Cambiar tema</button><button id="adminLogout" type="button">Cerrar sesión</button></div></header>
+<main class="admin-content" id="adminContent" aria-live="polite"><div class="admin-empty">Cargando administración…</div></main>
+</div></div>
+<script src="admin-api.js" defer></script>
+</body></html>
