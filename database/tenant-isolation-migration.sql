@@ -25,7 +25,7 @@ ALTER TABLE customers ALTER COLUMN business_id SET NOT NULL;
 ALTER TABLE orders ALTER COLUMN business_id SET NOT NULL;
 ALTER TABLE restaurant_settings ALTER COLUMN business_id SET NOT NULL;
 ALTER TABLE categories DROP CONSTRAINT IF EXISTS categories_name_key;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_business_name ON categories(business_id,lower(name));
+CREATE UNIQUE INDEX IF NOT EXISTS uq_categories_business_name ON categories(business_id,name);
 ALTER TABLE restaurant_settings DROP CONSTRAINT IF EXISTS restaurant_settings_pkey;
 ALTER TABLE restaurant_settings ADD CONSTRAINT restaurant_settings_pkey PRIMARY KEY (business_id,key);
 CREATE INDEX IF NOT EXISTS idx_products_business ON products(business_id,active);
