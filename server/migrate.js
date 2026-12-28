@@ -15,6 +15,13 @@ const files = [
 
 async function main() {
   if (!process.env.DATABASE_URL) throw new Error("Falta DATABASE_URL en el archivo .env.");
+  let databaseUrl;
+  try { databaseUrl = new URL(process.env.DATABASE_URL); }
+  catch { throw new Error("DATABASE_URL no es una URL válida. Revisa el formato postgresql://USUARIO:CONTRASEÑA@SERVIDOR:5432/BASE_DE_DATOS."); }
+  const host = (databaseUrl.hostname || "").toLowerCase();
+  if (!host || ["host", "localhost-placeholder", "tu-host", "example.com"].includes(host) || /^(USER|PASSWORD|DATABASE)$/i.test(databaseUrl.username + databaseUrl.password + databaseUrl.pathname.replace(/^\\//, ""))) {
+    throw new Error("DATABASE_URL todavía contiene marcadores de ejemplo (HOST/USER/PASSWORD/DATABASE). Configura los datos reales de PostgreSQL en .env; no copies literalmente la línea de .env.example.");
+  }
   const pool = new Pool({
     connectionString: process.env.DATABASE_URL,
     ssl: getDatabaseSsl(process.env.DATABASE_URL)
