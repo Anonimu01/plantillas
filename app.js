@@ -208,7 +208,9 @@ renderCategories();renderProducts();renderCart();syncContactLinks();syncRestaura
 /* Si el backend está disponible, el catálogo central reemplaza los datos locales de muestra. */
 (async()=>{
  try{
-  const [productResponse,categoryResponse]=await Promise.all([fetch("/api/products"),fetch("/api/categories")]);
+  const businessSlug=new URLSearchParams(location.search).get("business")||"principal";
+  const tenantQuery="?business="+encodeURIComponent(businessSlug);
+  const [productResponse,categoryResponse]=await Promise.all([fetch("/api/products"+tenantQuery),fetch("/api/categories"+tenantQuery)]);
   if(!productResponse.ok||!categoryResponse.ok)return;
   const [productData,categoryData]=await Promise.all([productResponse.json(),categoryResponse.json()]);
   products=(productData.products||[]).map(p=>({...p,id:Number(p.id),price:Number(p.price),images:Array.isArray(p.images)?p.images:[],variants:Array.isArray(p.variants)?p.variants.map(v=>({...v,price:Number(v.price),image:Array.isArray(v.images)?v.images[0]:"",images:Array.isArray(v.images)?v.images.slice(1):[]})):[]}));

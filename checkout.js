@@ -86,6 +86,7 @@
   async function createServerOrder(order){
     const response=await fetch("/api/orders",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({
       customer:order.customer,delivery:order.delivery,currency:"DOP",
+      businessSlug:new URLSearchParams(location.search).get("business")||"principal",
       items:order.items.map(item=>({productId:item.productId,variantName:item.variant,quantity:item.quantity,imageUrl:item.imageUrl}))
     })});
     const result=await response.json().catch(()=>({}));
