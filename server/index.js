@@ -43,6 +43,7 @@ function auth(req,res,next) {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     if (decoded.role !== "admin" && decoded.role !== "superadmin") return res.status(403).json({ message: "Permiso insuficiente." });
+    if (decoded.role === "admin" && !decoded.businessId) return res.status(403).json({message:"La cuenta no está asociada a un negocio."});
     req.admin = decoded; next();
   } catch { return res.status(401).json({ message: "Sesión inválida o vencida." }); }
 }
@@ -109,7 +110,10 @@ app.post("/api/admin/login", adminLimiter, asyncRoute(async (req,res) => {
   if (!user || !user.active || !(await bcrypt.compare(parsed.data.password,user.password_hash))) return res.status(401).json({ message:"Correo o contraseña incorrectos." });
   res.json({ token:signToken(user), user:{ id:user.id,email:user.email,role:user.role } });
 }));
-app.get("/api/admin/me", auth, (req,res) => res.json({ user:{ id:req.admin.sub,email:req.admin.email,role:req.admin.role } }));
+app.get("/api/admin/me", auth, asyncRoute(async(req,res)=>{
+  const {rows}=await pool.query("SELECT id,name,slug FROM businesses WHERE id=$1 AND active=true",[req.admin.businessId]);
+  res.json({user:{id:req.admin.sub,email:req.admin.email,role:req.admin.role},business:rows[0]||null});
+}));
 
 // Public catalog: only active products with a valid main image are returned.
 app.get("/api/products", asyncRoute(async (req,res) => {
@@ -147,7 +151,7 @@ app.post("/api/admin/products", auth, asyncRoute(async (req,res) => {
   const client=await pool.connect();
   try {
     await client.query("BEGIN");
-    const cat=await client.query("INSERT INTO categories(business_id,name) VALUES($1,$2) ON CONFLICT (business_id,lower(name)) DO UPDATE SET active=true RETURNING id",[req.admin.businessId,p.category]);
+    const cat=await client.query("INSERT INTO categories(business_id,name) VALUES($1,$2) ON CONFLICT (business_id,name) DO UPDATE SET active=true RETURNING id",[req.admin.businessId,p.category]);
     const created=await client.query("INSERT INTO products(business_id,category_id,name,description,price,main_image) VALUES($1,$2,$3,$4,$5,$6) RETURNING *",[req.admin.businessId,cat.rows[0].id,p.name,p.description,p.price,p.image]);
     for(const [i,url] of [...new Set([p.image,...p.images])].entries()) await client.query("INSERT INTO product_images(product_id,image_url,position,is_primary) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",[created.rows[0].id,url,i,i===0]);
     for(const v of p.variants) {
@@ -166,7 +170,7 @@ app.patch("/api/admin/products/:id", auth, asyncRoute(async (req,res) => {
     if(!old.rowCount){await client.query("ROLLBACK");return res.status(404).json({message:"Producto no encontrado."});}
     const categoryName=p.category;
     let categoryId=old.rows[0].category_id;
-    if(categoryName){const c=await client.query("INSERT INTO categories(business_id,name) VALUES($1,$2) ON CONFLICT (business_id,lower(name)) DO UPDATE SET active=true RETURNING id",[req.admin.businessId,categoryName]);categoryId=c.rows[0].id;}
+    if(categoryName){const c=await client.query("INSERT INTO categories(business_id,name) VALUES($1,$2) ON CONFLICT (business_id,name) DO UPDATE SET active=true RETURNING id",[req.admin.businessId,categoryName]);categoryId=c.rows[0].id;}
     const next={name:p.name??old.rows[0].name,description:p.description??old.rows[0].description,price:p.price??old.rows[0].price,image:p.image??old.rows[0].main_image};
     await client.query("UPDATE products SET category_id=$1,name=$2,description=$3,price=$4,main_image=$5,updated_at=now() WHERE id=$6 AND business_id=$7",[categoryId,next.name,next.description,next.price,next.image,id,req.admin.businessId]);
     if(p.images!==undefined || p.image!==undefined){
@@ -318,6 +322,7 @@ app.post("/api/webhooks/dodo",asyncRoute(async(req,res)=>{
 }));
 
 // Entry point: open the administrative panel first; keep the public storefront available separately.
+app.get("/tienda/:slug", (req,res) => res.sendFile(path.resolve(__dirname, "..", "index.html")));
 app.get("/", (_req,res) => res.sendFile(path.resolve(__dirname, "..", "admin.html")));
 app.get("/catalogo", (_req,res) => res.sendFile(path.resolve(__dirname, "..", "index.html")));
 app.use(express.static(path.resolve(__dirname, ".."), { extensions:["html"] }));
