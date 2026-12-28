@@ -34,7 +34,7 @@ const emailSchema = z.string().email().max(254);
 const orderStatus = z.enum(["pendiente","confirmado","preparando","en_camino","entregado","cancelado"]);
 function signToken(admin) {
   if (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32) throw new Error("JWT_SECRET debe tener al menos 32 caracteres");
-  return jwt.sign({ sub: String(admin.id), role: admin.role, email: admin.email }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "8h" });
+  return jwt.sign({ sub: String(admin.id), role: admin.role, email: admin.email, businessId: admin.business_id || null }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || "8h" });
 }
 function auth(req,res,next) {
   const header = req.get("authorization") || "";
@@ -72,10 +72,38 @@ app.get("/api/health", asyncRoute(async (_req,res) => {
   await pool.query("SELECT 1");
   res.json({ status:"ok", database:"connected", service:"sabor-brasa-api" });
 }));
+app.post("/api/auth/register", adminLimiter, asyncRoute(async (req,res) => {
+  const parsed = z.object({
+    businessName:z.string().trim().min(2).max(120),
+    ownerName:z.string().trim().min(2).max(120),
+    email:emailSchema,
+    password:z.string().min(10).max(200)
+  }).safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({message:"Completa los datos. La contraseña debe tener al menos 10 caracteres."});
+  const {businessName,ownerName,email,password}=parsed.data;
+  const client=await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const exists=await client.query("SELECT 1 FROM admin_users WHERE lower(email)=lower($1)",[email]);
+    if(exists.rowCount){await client.query("ROLLBACK");return res.status(409).json({message:"Ese correo ya está registrado. Inicia sesión o utiliza otro correo."});}
+    const baseSlug=businessName.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,55)||"negocio";
+    let slug=baseSlug, suffix=1;
+    while((await client.query("SELECT 1 FROM businesses WHERE slug=$1",[slug])).rowCount) slug=baseSlug+"-"+(++suffix);
+    const business=await client.query("INSERT INTO businesses(name,slug,owner_name,owner_email) VALUES($1,$2,$3,$4) RETURNING id,name,slug",[businessName,slug,ownerName,email]);
+    const hash=await bcrypt.hash(password,12);
+    const user=await client.query("INSERT INTO admin_users(email,password_hash,role,business_id) VALUES($1,$2,'admin',$3) RETURNING id,email,role,business_id",[email,hash,business.rows[0].id]);
+    await client.query("COMMIT");
+    res.status(201).json({token:signToken(user.rows[0]),business:business.rows[0],user:{id:user.rows[0].id,email:user.rows[0].email,role:user.rows[0].role}});
+  } catch(error) {
+    await client.query("ROLLBACK");
+    if(error.code==="23505") return res.status(409).json({message:"El correo o el identificador del negocio ya existe."});
+    throw error;
+  } finally {client.release();}
+}));
 app.post("/api/admin/login", adminLimiter, asyncRoute(async (req,res) => {
   const parsed = z.object({ email:emailSchema, password:z.string().min(1).max(200) }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ message:"Credenciales inválidas." });
-  const { rows } = await pool.query("SELECT id,email,password_hash,role,active FROM admin_users WHERE lower(email)=lower($1)", [parsed.data.email]);
+  const { rows } = await pool.query("SELECT id,email,password_hash,role,active,business_id FROM admin_users WHERE lower(email)=lower($1)", [parsed.data.email]);
   const user=rows[0];
   if (!user || !user.active || !(await bcrypt.compare(parsed.data.password,user.password_hash))) return res.status(401).json({ message:"Correo o contraseña incorrectos." });
   res.json({ token:signToken(user), user:{ id:user.id,email:user.email,role:user.role } });
