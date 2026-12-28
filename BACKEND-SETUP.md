@@ -6,7 +6,7 @@
 - HTTPS en producción.
 
 ## 1. Preparar la base de datos
-Ejecuta en orden `database/schema.sql`, `database/backend-migration.sql` y `database/payments-migration.sql` sobre la misma base.
+Ejecuta en orden `database/schema.sql`, `database/backend-migration.sql`, `database/payments-migration.sql`, `database/business-registration-migration.sql` y `database/tenant-isolation-migration.sql` sobre la misma base. Las dos últimas crean el registro de negocios y separan los datos existentes bajo el negocio `principal`.
 
 ## 2. Configurar variables
 Copia `.env.example` a `.env` y completa `DATABASE_URL`, `JWT_SECRET`, `CORS_ORIGIN`, `ADMIN_EMAIL` y `ADMIN_PASSWORD`. Usa una contraseña administrativa larga y un secreto JWT aleatorio de al menos 32 caracteres. No subas `.env` a Git.
@@ -24,9 +24,10 @@ npm start
 El servicio escucha en `PORT` (8080 por defecto). Comprueba `GET /api/health`; debe responder `status: ok` y `database: connected`.
 
 ## Rutas implementadas
-- `POST /api/admin/login`: entrega token JWT.
+- `POST /api/auth/register`: registra un negocio y crea su usuario administrador.
+- `POST /api/admin/login`: entrega token JWT asociado al negocio del usuario.
 - `GET /api/admin/me`: valida sesión administrativa.
-- `GET /api/products` y `GET /api/categories`: catálogo público.
+- `GET /api/products?business=slug` y `GET /api/categories?business=slug`: catálogo público de un negocio. El enlace público es `/tienda/slug`.
 - `GET|POST /api/admin/products`, `PATCH|DELETE /api/admin/products/:id`.
 - `GET|POST|PATCH|DELETE /api/admin/categories`.
 - `POST /api/orders`: crea pedidos, verifica productos y recalcula precios desde PostgreSQL.
@@ -36,12 +37,13 @@ El servicio escucha en `PORT` (8080 por defecto). Comprueba `GET /api/health`; d
 - `GET /api/admin/reviews`, `PATCH|DELETE /api/admin/reviews/:id`.
 - `GET /api/admin/dashboard` y `GET|PATCH /api/admin/settings`.
 
-Las rutas `/api/admin/*` requieren `Authorization: Bearer <JWT>` obtenido al iniciar sesión. No coloques credenciales de base de datos ni secretos en archivos JavaScript del navegador.
+Las rutas `/api/admin/*` requieren `Authorization: Bearer <JWT>` obtenido al iniciar sesión. El token identifica el negocio y las operaciones administrativas filtran por ese identificador. No coloques credenciales de base de datos ni secretos en archivos JavaScript del navegador.
 
-## Importante: estado de integración
-- El backend está creado, pero la base de datos no está conectada hasta que configures `DATABASE_URL` y ejecutes los dos SQL.
-- El checkout de efectivo ya intenta registrar el pedido en `/api/orders`; para funcionar, los productos del carrito deben existir en PostgreSQL y tener sus imágenes HTTPS registradas.
-- La interfaz administrativa actual todavía contiene partes del flujo local en `localStorage`; falta migrarla completamente a las rutas autenticadas para que administrar productos, categorías, pedidos y reseñas sea multi-dispositivo.
-- El catálogo público todavía debe cargar desde `GET /api/products` en lugar de depender del catálogo local de demostración.
+## Alcance y requisitos de despliegue
+- El registro crea un negocio, un propietario y una sesión administrativa asociada.
+- Productos, categorías, clientes, pedidos, reseñas y ajustes quedan asociados al negocio; el catálogo público usa el slug del negocio.
+- Antes de desplegar, ejecuta las cinco migraciones SQL en el orden indicado. Sin ellas, el servidor nuevo no podrá registrar negocios ni aplicar los filtros de separación.
+- La base de datos debe estar conectada mediante `DATABASE_URL`; la integración debe probarse con dos negocios distintos antes de considerarla lista para producción.
+- El checkout de efectivo registra pedidos en PostgreSQL y verifica que los productos pertenezcan al negocio de la tienda solicitada.
 - Dodo Payments permanece desactivado deliberadamente. `/api/checkout` no cobra ni simula pagos; falta integrar la creación real de pagos y validar el webhook con las credenciales de tu cuenta.
 - Las pruebas de extremo a extremo requieren una base de datos configurada y un entorno desplegado. No se declara producción lista antes de esas pruebas.
