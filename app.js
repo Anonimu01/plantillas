@@ -208,7 +208,7 @@ renderCategories();renderProducts();renderCart();syncContactLinks();syncRestaura
 /* Si el backend está disponible, el catálogo central reemplaza los datos locales de muestra. */
 (async()=>{
  try{
-  const businessSlug=location.pathname.match(/^\/tienda\/([^/]+)/)?.[1]||"principal";
+  const businessSlug=new URLSearchParams(location.search).get("business")||"principal";
   const tenantQuery="?business="+encodeURIComponent(businessSlug);
   const [productResponse,categoryResponse]=await Promise.all([fetch("/api/products"+tenantQuery),fetch("/api/categories"+tenantQuery)]);
   if(!productResponse.ok||!categoryResponse.ok)return;
