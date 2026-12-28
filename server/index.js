@@ -62,6 +62,7 @@ const categorySchema = z.object({ name:z.string().trim().min(1).max(80), sortOrd
 const orderSchema = z.object({
   customer:z.object({ name:z.string().trim().min(3).max(160), email:emailSchema, phone:z.string().trim().min(7).max(30) }),
   delivery:z.object({ address:z.string().trim().min(5).max(300), city:z.string().trim().min(2).max(120), district:z.string().trim().min(2).max(120), reference:z.string().max(500).optional().default(""), latitude:z.coerce.number().min(-90).max(90), longitude:z.coerce.number().min(-180).max(180) }),
+  businessSlug:z.string().trim().min(1).max(80).optional().default("principal"),
   items:z.array(z.object({ productId:idSchema, variantName:z.string().max(100).optional().default("Normal"), quantity:z.coerce.number().int().min(1).max(50), imageUrl:cleanImage })).min(1).max(50),
   currency:z.literal("DOP")
 });
@@ -193,10 +194,13 @@ app.post("/api/orders", asyncRoute(async(req,res)=>{
   const input=orderSchema.parse(req.body), client=await pool.connect(), confirmationToken=require("node:crypto").randomBytes(32).toString("hex");
   try {
     await client.query("BEGIN");
-    const customer=await client.query("INSERT INTO customers(name,email,phone) VALUES($1,$2,$3) RETURNING id",[input.customer.name,input.customer.email,input.customer.phone]);
+    const business=await client.query("SELECT id FROM businesses WHERE slug=$1 AND active=true",[input.businessSlug.toLowerCase()]);
+    if(!business.rowCount) throw Object.assign(new Error("La tienda solicitada no existe o está desactivada."),{status:404});
+    const businessId=business.rows[0].id;
+    const customer=await client.query("INSERT INTO customers(business_id,name,email,phone) VALUES($1,$2,$3,$4) RETURNING id",[businessId,input.customer.name,input.customer.email,input.customer.phone]);
     let total=0; const resolved=[];
     for(const item of input.items) {
-      const pr=await client.query("SELECT p.id,p.name,p.price,p.main_image,v.id AS variant_id,v.name AS variant_name,v.price AS variant_price FROM products p LEFT JOIN product_variants v ON v.product_id=p.id AND v.active=true AND v.name=$2 WHERE p.id=$1 AND p.active=true",[item.productId,item.variantName]);
+      const pr=await client.query("SELECT p.id,p.name,p.price,p.main_image,v.id AS variant_id,v.name AS variant_name,v.price AS variant_price FROM products p LEFT JOIN product_variants v ON v.product_id=p.id AND v.active=true AND v.name=$2 WHERE p.id=$1 AND p.business_id=$3 AND p.active=true",[item.productId,item.variantName,businessId]);
       if(!pr.rowCount) throw Object.assign(new Error("Un producto del carrito ya no está disponible."),{status:409});
       const p=pr.rows[0], price=Number(p.variant_id?p.variant_price:p.price);
       const imageRows=await client.query("SELECT image_url FROM product_images WHERE product_id=$1 AND (variant_id IS NULL OR variant_id=$2) ORDER BY (variant_id=$2) DESC,is_primary DESC,position",[p.id,p.variant_id]);
@@ -207,7 +211,7 @@ app.post("/api/orders", asyncRoute(async(req,res)=>{
       resolved.push({ ...item, product:p, price, image:selected });
     }
     const code=randomCode();
-    const ord=await client.query("INSERT INTO orders(customer_id,status,subtotal,total,currency,delivery_address,public_id,confirmation_token_hash) VALUES($1,'pendiente',$2,$2,'DOP',$3,$4,$5) RETURNING id,public_id,status,total,created_at",[customer.rows[0].id,total,JSON.stringify(input.delivery),code,sha256(confirmationToken)]);
+    const ord=await client.query("INSERT INTO orders(business_id,customer_id,status,subtotal,total,currency,delivery_address,public_id,confirmation_token_hash) VALUES($1,$2,'pendiente',$3,$3,'DOP',$4,$5,$6) RETURNING id,public_id,status,total,created_at",[businessId,customer.rows[0].id,total,JSON.stringify(input.delivery),code,sha256(confirmationToken)]);
     const order=ord.rows[0];
     const savedItems=[];
     for(const item of resolved) {
@@ -240,32 +244,32 @@ app.get("/api/admin/orders", auth, asyncRoute(async(req,res)=>{
   const {rows}=await pool.query(`SELECT o.public_id AS id,o.status,o.total,o.currency,o.payment_status,o.payment_provider,o.payment_id,o.delivery_address AS delivery,o.created_at AS "createdAt",
     json_build_object('name',c.name,'email',c.email,'phone',c.phone) AS customer,
     (SELECT json_agg(json_build_object('id',i.id,'productId',i.product_id,'name',i.product_name,'variant',i.variant_name,'quantity',i.quantity,'unitPrice',i.unit_price,'imageUrl',i.selected_image_url)) FROM order_items i WHERE i.order_id=o.id) AS items
-    FROM orders o JOIN customers c ON c.id=o.customer_id WHERE ($1::text IS NULL OR o.status=$1) ORDER BY o.created_at DESC LIMIT 500`,[status||null]);
+    FROM orders o JOIN customers c ON c.id=o.customer_id WHERE o.business_id=$2 AND ($1::text IS NULL OR o.status=$1) ORDER BY o.created_at DESC LIMIT 500`,[status||null,req.admin.businessId]);
   res.json({orders:rows});
 }));
 app.patch("/api/admin/orders/:id/status", auth, asyncRoute(async(req,res)=>{
   const status=orderStatus.parse(req.body.status);
-  const {rows}=await pool.query("UPDATE orders SET status=$1,updated_at=now() WHERE public_id=$2 RETURNING public_id AS id,status",[status,req.params.id]);
+  const {rows}=await pool.query("UPDATE orders SET status=$1,updated_at=now() WHERE public_id=$2 AND business_id=$3 RETURNING public_id AS id,status",[status,req.params.id,req.admin.businessId]);
   if(!rows.length)return res.status(404).json({message:"Pedido no encontrado."});res.json({order:rows[0]});
 }));
-app.get("/api/admin/reviews", auth, asyncRoute(async(_req,res)=>{
-  const {rows}=await pool.query("SELECT r.id,r.order_id,r.order_item_id,r.product_id,r.rating,r.comment,r.status,r.created_at,c.name AS customer_name FROM reviews r JOIN orders o ON o.id=r.order_id JOIN customers c ON c.id=o.customer_id ORDER BY r.created_at DESC LIMIT 500");
+app.get("/api/admin/reviews", auth, asyncRoute(async(req,res)=>{
+  const {rows}=await pool.query("SELECT r.id,r.order_id,r.order_item_id,r.product_id,r.rating,r.comment,r.status,r.created_at,c.name AS customer_name FROM reviews r JOIN orders o ON o.id=r.order_id JOIN customers c ON c.id=o.customer_id WHERE o.business_id=$1 ORDER BY r.created_at DESC LIMIT 500",[req.admin.businessId]);
   res.json({reviews:rows});
 }));
 app.patch("/api/admin/reviews/:id", auth, asyncRoute(async(req,res)=>{
   const status=z.enum(["publicada","rechazada","pendiente"]).parse(req.body.status);
-  const {rows}=await pool.query("UPDATE reviews SET status=$1 WHERE id=$2 RETURNING id,status",[status,idSchema.parse(req.params.id)]);
+  const {rows}=await pool.query("UPDATE reviews SET status=$1 WHERE id=$2 AND order_id IN (SELECT id FROM orders WHERE business_id=$3) RETURNING id,status",[status,idSchema.parse(req.params.id),req.admin.businessId]);
   if(!rows.length)return res.status(404).json({message:"Reseña no encontrada."});res.json({review:rows[0]});
 }));
-app.delete("/api/admin/reviews/:id", auth, asyncRoute(async(req,res)=>{const r=await pool.query("DELETE FROM reviews WHERE id=$1",[idSchema.parse(req.params.id)]);if(!r.rowCount)return res.status(404).json({message:"Reseña no encontrada."});res.status(204).end();}));
-app.get("/api/admin/dashboard", auth, asyncRoute(async(_req,res)=>{
-  const {rows}=await pool.query(`SELECT (SELECT count(*) FROM orders) AS orders,(SELECT count(*) FROM orders WHERE status NOT IN ('entregado','cancelado')) AS pending_orders,(SELECT count(*) FROM reviews) AS reviews,(SELECT COALESCE(avg(rating),0) FROM reviews WHERE status='publicada') AS average_rating`);
+app.delete("/api/admin/reviews/:id", auth, asyncRoute(async(req,res)=>{const r=await pool.query("DELETE FROM reviews WHERE id=$1 AND order_id IN (SELECT id FROM orders WHERE business_id=$2)",[idSchema.parse(req.params.id),req.admin.businessId]);if(!r.rowCount)return res.status(404).json({message:"Reseña no encontrada."});res.status(204).end();}));
+app.get("/api/admin/dashboard", auth, asyncRoute(async(req,res)=>{
+  const {rows}=await pool.query(`SELECT (SELECT count(*) FROM orders WHERE business_id=$1) AS orders,(SELECT count(*) FROM orders WHERE business_id=$1 AND status NOT IN ('entregado','cancelado')) AS pending_orders,(SELECT count(*) FROM reviews r JOIN orders o ON o.id=r.order_id WHERE o.business_id=$1) AS reviews,(SELECT COALESCE(avg(r.rating),0) FROM reviews r JOIN orders o ON o.id=r.order_id WHERE o.business_id=$1 AND r.status='publicada') AS average_rating`,[req.admin.businessId]);
   res.json({dashboard:rows[0]});
 }));
-app.get("/api/admin/settings", auth, asyncRoute(async(_req,res)=>{const {rows}=await pool.query("SELECT key,value FROM restaurant_settings");res.json({settings:Object.fromEntries(rows.map(x=>[x.key,x.value]))});}));
+app.get("/api/admin/settings", auth, asyncRoute(async(req,res)=>{const {rows}=await pool.query("SELECT key,value FROM restaurant_settings WHERE business_id=$1",[req.admin.businessId]);res.json({settings:Object.fromEntries(rows.map(x=>[x.key,x.value]))});}));
 app.patch("/api/admin/settings", auth, asyncRoute(async(req,res)=>{
   const settings=z.record(z.any()).parse(req.body);
-  for(const [key,value] of Object.entries(settings)) await pool.query("INSERT INTO restaurant_settings(key,value) VALUES($1,$2) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()",[key,JSON.stringify(value)]);
+  for(const [key,value] of Object.entries(settings)) await pool.query("INSERT INTO restaurant_settings(business_id,key,value) VALUES($1,$2,$3) ON CONFLICT(business_id,key) DO UPDATE SET value=EXCLUDED.value,updated_at=now()",[req.admin.businessId,key,JSON.stringify(value)]);
   res.json({ok:true});
 }));
 app.post("/api/checkout", asyncRoute(async(req,res)=>{
