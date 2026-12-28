@@ -86,7 +86,7 @@ app.post("/api/auth/register", adminLimiter, asyncRoute(async (req,res) => {
     await client.query("BEGIN");
     const exists=await client.query("SELECT 1 FROM admin_users WHERE lower(email)=lower($1)",[email]);
     if(exists.rowCount){await client.query("ROLLBACK");return res.status(409).json({message:"Ese correo ya está registrado. Inicia sesión o utiliza otro correo."});}
-    const baseSlug=businessName.normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,55)||"negocio";
+    const baseSlug=businessName.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,55)||"negocio";
     let slug=baseSlug, suffix=1;
     while((await client.query("SELECT 1 FROM businesses WHERE slug=$1",[slug])).rowCount) slug=baseSlug+"-"+(++suffix);
     const business=await client.query("INSERT INTO businesses(name,slug,owner_name,owner_email) VALUES($1,$2,$3,$4) RETURNING id,name,slug",[businessName,slug,ownerName,email]);
